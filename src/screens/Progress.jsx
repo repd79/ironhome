@@ -45,6 +45,12 @@ function Detail({ session, exercises, onChange, onDelete, onSaveDay, onClose }) 
 
 const num = n => String(n).replace('.', ',');
 
+/** Las primeras filas, y el resto al pedirlo. */
+function Few({ items, n = 5, render }) {
+  const [all, setAll] = useState(false);
+  return <>{(all ? items : items.slice(0, n)).map(render)}{items.length > n && <button onClick={() => setAll(!all)}>{all ? 'Ver menos' : `Ver los ${items.length}`}</button>}</>;
+}
+
 function Curve({ exercise, name, history, onClose }) {
   const points = curve(history, exercise).slice(-30), W = 320, H = 150;
   const lo = Math.min(...points.map(p => p.rm)), hi = Math.max(...points.map(p => p.rm)), span = Math.max(hi - lo, 2.5);
@@ -82,25 +88,26 @@ export default function Progress({ history, setHistory, exercises, profile, onSa
     <main>
       <h1>Progreso</h1>
       {!history.length && <p>Cuando guardes un entreno aparecerá aquí.</p>}
-      {muscles.length > 0 && <section className="card">
-        <h2>Series por músculo, 7 días</h2>
-        <p className="muted">Para tu objetivo y nivel, entre {low} y {high} {profile.goal === 'fuerza' ? 'por levantamiento principal' : 'por músculo grande'}.</p>
-        {muscles.map(([m, n]) => <div className="meter" key={m}><span>{m}</span><i style={{ width: `${(n / max) * 100}%` }} /><b>{String(n).replace('.', ',')}</b></div>)}
-      </section>}
-      {tired.length > 0 && <section className="card">
-        <h2>Recuperación</h2>
-        {tired.slice(0, 8).map(([m, v]) => <div className="meter" key={m}><span>{m}</span><i style={{ width: `${v}%`, background: v < 50 ? '#ff6a20' : v < 80 ? '#ffb23e' : '#4ec98a' }} /><b>{v}%</b></div>)}
-        <p className="muted">Estimación según las horas y las series. El resto está recuperado.</p>
-      </section>}
-      {Object.keys(best).length > 0 && <section className="card">
-        <h2>Tu máximo peso</h2>
-        {Object.entries(best).map(([k, kg]) => <button className="item" key={k} onClick={() => setChart(k)}><span>{exercises[k]?.name ?? 'Ejercicio borrado'}<small>Ver evolución</small></span><b>{num(kg)} kg</b></button>)}
-      </section>}
-      {history.map(s => (
+      {history.length > 0 && <h3>Últimos entrenos</h3>}
+      <Few items={history} n={3} render={s => (
         <button className="item" key={s.id} onClick={() => setOpen(s.id)}>
           <span><b>{s.name}</b><small>{date(s.finishedAt)} · {(n => `${n} ${n === 1 ? 'serie' : 'series'}`)(s.items.reduce((n, i) => n + i.sets.length, 0))}</small></span>
         </button>
-      ))}
+      )} />
+      {muscles.length > 0 && <section className="card">
+        <h2>Series por músculo, 7 días</h2>
+        <p className="muted">Para tu objetivo y nivel, entre {low} y {high} {profile.goal === 'fuerza' ? 'por levantamiento principal' : 'por músculo grande'}.</p>
+        <Few items={muscles} render={([m, n]) => <div className="meter" key={m}><span>{m}</span><i style={{ width: `${(n / max) * 100}%` }} /><b>{String(n).replace('.', ',')}</b></div>} />
+      </section>}
+      {tired.length > 0 && <section className="card">
+        <h2>Recuperación</h2>
+        <Few items={tired} render={([m, v, h]) => <div className="meter hours" key={m}><span>{m}</span><i style={{ width: `${Math.max(v, 6)}%`, background: v < 50 ? '#ff6a20' : v < 80 ? '#ffb23e' : '#4ec98a' }} /><b>{h} h</b></div>} />
+        <p className="muted">Horas que les faltan, estimadas según las series que hiciste. El resto está recuperado.</p>
+      </section>}
+      {Object.keys(best).length > 0 && <section className="card">
+        <h2>Tu máximo peso</h2>
+        <Few items={Object.entries(best)} render={([k, kg]) => <button className="item" key={k} onClick={() => setChart(k)}><span>{exercises[k]?.name ?? 'Ejercicio borrado'}<small>Ver evolución</small></span><b>{num(kg)} kg</b></button>} />
+      </section>}
       {chart && <Curve exercise={chart} name={exercises[chart]?.name ?? 'Ejercicio borrado'} history={history} onClose={() => setChart(null)} />}
       {current && <Detail session={current} exercises={exercises} onSaveDay={onSaveDay} onClose={() => setOpen(null)}
         onChange={next => setHistory(history.map(s => (s.id === next.id ? next : s)))}

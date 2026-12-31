@@ -302,3 +302,27 @@ test('los productos de cada súper son de alimentos y tiendas que existen, y sin
     for (const [shop, name] of Object.entries(by)) assert.ok(ids.includes(shop) && !/€|euro/i.test(name), `${food} ${shop}`);
   }
 });
+
+import { fitTest, parseWeights } from '../src/lib/plates.mjs';
+import { atPlace } from '../src/lib/session.mjs';
+import { lastEntry as lastOf } from '../src/lib/progression.mjs';
+test('un entreno con reloj no borra el peso recordado ni se compara con uno normal', () => {
+  const clocked = { ...past(0, 0, 10), clock: true, startedAt: 0 };
+  assert.equal(lastOf([clocked, past(3, 40, 10)], 'press_banca').sets[0].kg, 40);
+  assert.equal(summary(clocked, [past(3, 40, 10)]).rows[0].text, '3 veces');
+  assert.equal(summary({ ...past(0, 40, 10), startedAt: 0 }, [clocked]).rows[0].text, 'Primera vez');
+});
+test('la serie de prueba solo propone pesos montables', () => {
+  const w = new Map([4, 6, 8, 10, 15].map(k => [k, null]));
+  assert.deepEqual([fitTest(5, 4, w), fitTest(10, 8, w), fitTest(12, 10, w), fitTest(7, 8, w), fitTest(3, 4, w), fitTest(5, 4, null)], [4, 10, 10, 6, 4, 5]);
+});
+test('pesos de mancuerna escritos de varias formas', () => {
+  for (const t of ['4 6 8 10', '4,6,8,10', '4, 6, 8, 10', '4;6; 8 10,']) assert.deepEqual(parseWeights(t), [4, 6, 8, 10], t);
+  assert.deepEqual(parseWeights('12,5 10'), [10, 12.5]);
+});
+test('Hoy dice qué no se puede hacer en ese lugar', () => {
+  const d = { id: 'x', items: [{ key: 'press_banca', sets: 3, reps: [8, 12] }] };
+  assert.deepEqual(atPlace(d, exercises, null), { items: d.items, missing: [] });
+  const none = atPlace(d, { press_banca: exercises.press_banca }, []);
+  assert.deepEqual(none, { items: [], missing: ['press_banca'] });
+});

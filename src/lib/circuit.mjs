@@ -18,7 +18,7 @@ export function circuit({ exercises, owned, kind, minutes, level, zones = [], va
   const perRound = hiit ? picks.length * 60 : picks.length * 45 + 60;
   // Principiantes: no más de 50 repeticiones de un mismo movimiento.
   const rounds = Math.max(2, Math.min(cross && level === 'principiante' ? 5 : 8, Math.floor(minutes * 60 / perRound)));
-  return { id: null, name: KINDS[kind], items: picks.map((key, i) => {
+  return { id: null, name: KINDS[kind], circuit: true, items: picks.map((key, i) => {
     const timed = hiit || ['plancha', 'sent_pared'].includes(key);
     return { key, sets: rounds, reps: timed ? [30, 30] : cross ? [10, 10] : [10, 15], unit: timed ? 's' : 'reps', rest: 60, ...(i < picks.length - 1 ? { link: true } : {}) };
   }) };

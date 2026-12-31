@@ -7,7 +7,7 @@ import { afterSet, buildItem, doneSets, groupOf, removeAt, swapItem } from '../l
 import { beep } from '../lib/beep.js';
 import { LEFT, patternOf, retest, warmups } from '../lib/progression.mjs';
 import { PATTERNS, prescription } from '../lib/generator.mjs';
-import { stepTo, weightsFor } from '../lib/plates.mjs';
+import { fitTest, stepTo, weightsFor } from '../lib/plates.mjs';
 import { canDo } from '../lib/equipment.mjs';
 
 const TYPES = [undefined, 'C', 'F', 'B'];
@@ -55,29 +55,39 @@ export default function Workout({ session, setSession, exercises, history, profi
     if (on && !Number(item.sets[k].reps)) { notify(item.unit === 's' ? 'Escribe cuántos segundos has aguantado.' : 'Escribe cuántas repeticiones has hecho.'); return; }
     notify(null);
     const items = session.items.map((x, n) => (n === i ? { ...x, sets: x.sets.map((y, m) => (m === k ? { ...y, done: on } : y)) } : x));
-    const next = on && item.sets[k].type !== 'C' && item.tested ? afterSet(items, i) : { to: i, rest: on };
-    const rest = item.sets[k].type === 'C' ? Math.min(60, item.rest) : item.rest;
+    const set = item.sets[k], work = set.type !== 'C';
+    // Con serie de prueba se espera a la respuesta antes de pasar a la pareja.
+    const asks = on && work && !item.tested && Number(set.kg) > 0 && item.sets.filter(x => x.done && x.type !== 'C').length < 3;
+    const next = on && work ? afterSet(items, i) : { to: i, rest: on };
+    const rest = work ? item.rest : Math.min(60, item.rest);
     setSession(s => ({ ...s, items, restEndsAt: next.rest && rest ? Date.now() + rest * 1000 : null }));
-    if (next.to !== i) setIndex(next.to);
+    if (!asks && next.to !== i) setIndex(next.to);
   };
   const firstDone = item?.sets.filter(s => s.done && s.type !== 'C') ?? [];
   const testing = item && !item.tested && firstDone.length > 0 && firstDone.length <= 3 && Number(firstDone.at(-1).kg) > 0 && item.answered !== firstDone.length;
-  const answer = left => {
-    const r = retest(firstDone.at(-1).kg, left);
-    // Con el peso ya claro, la superserie sigue con su pareja.
-    const settled = !r.again || firstDone.length >= 3, next = settled ? afterSet(session.items, i) : { to: i, rest: true };
-    const was = Number(firstDone.at(-1).kg), show = n => String(n).replace('.', ',');
-    if (item.sets.some(s => !s.done && s.type !== 'C')) notify(`${ex.name}: ${Number(r.kg) === was ? `sigue con ${show(r.kg)} kg` : `próxima serie, ${show(r.kg)} kg (antes ${show(was)})`}`);
-    if (next.to !== i) setIndex(next.to);
-    if (!next.rest) setSession(s => ({ ...s, restEndsAt: null }));
-    patchItem({ answered: firstDone.length, tested: settled, hint: r.again && firstDone.length < 3 ? 'Peso ajustado: haz otra serie y te vuelvo a preguntar.' : 'Peso ajustado para hoy.',
-      sets: item.sets.map(s => (s.done || s.type === 'C' ? s : { ...s, kg: String(r.kg) })) });
+  useEffect(() => { if (testing) [...(top.current?.querySelectorAll('.set.on') ?? [])].at(-1)?.scrollIntoView({ block: 'center' }); }, [testing]);
+  const weights = ex && !session.rehab ? weightsFor(ex, profile.gear) : null;
+  const answer = reply => {
+    const was = Number(firstDone.at(-1).kg), r = reply === null ? { kg: was } : retest(was, reply);
+    const kg = fitTest(r.kg, was, weights), show = n => String(n).replace('.', ',');
+    const settled = !r.again || firstDone.length >= 3 || kg === was;
+    const rest = item.sets.some(s => !s.done && s.type !== 'C');
+    if (rest && reply !== null) notify(`${ex.name}: ${kg !== was ? `próxima serie, ${show(kg)} kg (antes ${show(was)})` : r.kg > was ? `sigue con ${show(kg)} kg y suma repeticiones: el siguiente peso es mucho salto` : `sigue con ${show(kg)} kg`}`);
+    const to = afterSet(session.items, i).to;
+    if (to !== i) setIndex(to);
+    patchItem({ answered: firstDone.length, tested: settled, ...(reply === null ? {} : { hint: settled ? 'Peso ajustado para hoy.' : 'Peso ajustado: en la próxima serie te vuelvo a preguntar.' }),
+      sets: item.sets.map(s => (s.done || s.type === 'C' ? s : { ...s, kg: String(kg) })) });
   };
   const left = session.items.map((_, n) => n).filter(n => n !== i && pending(session.items[n]));
+  const complete = item && !pending(item);
+  // Lleva siempre a un ejercicio con series por hacer.
+  const goal = left.find(n => n > i) ?? left[0];
+  const nextButton = !item ? null : goal === undefined ? <button className={complete ? 'primary' : 'wide'} onClick={() => setSheet('terminar')}>Terminar entreno</button>
+    : <button className={complete ? 'primary' : 'wide'} onClick={() => setIndex(goal)}>{complete ? 'Siguiente' : 'Pasar a'}: {exercises[session.items[goal].key]?.name}</button>;
+  const bare = session.circuit && ex && !ex.equipment.some(e => ['Barbell', 'Dumbbell', 'Weight Plate', 'Kettlebell', 'Medicine Ball', 'Backpack'].includes(e));
   const [from, to] = item ? groupOf(session.items, i) : [0, 0];
   const mates = session.items.slice(from, to + 1).filter(x => x !== item).map(x => exercises[x.key]?.name);
   const warm = item && !session.rehab && item.unit !== 's' && !item.sets.some(s => s.done || s.type === 'C') ? warmups(item.sets[0].kg, item.target) : [];
-  const weights = ex && !session.rehab ? weightsFor(ex, profile.gear) : null;
   const current = Number((item?.sets.find(s => !s.done && s.type !== 'C') ?? item?.sets.at(-1))?.kg) || 0;
   const mount = weights?.get(current);
   const shift = by => { const kg = String(stepTo(current, weights, by)); patchItem({ sets: item.sets.map(s => (s.done || s.type === 'C' ? s : { ...s, kg })) }); };
@@ -103,9 +113,10 @@ export default function Workout({ session, setSession, exercises, history, profi
             {session.items.map((x, n) => <button key={n} aria-pressed={n === i} onClick={() => setIndex(n)}>{n + 1}{x.sets.every(s => s.done) ? ' ✓' : ''}</button>)}
           </div>
           <button className="bare how" onClick={() => onInfo(item.key)}><Thumb exercise={item.key} /><span><b>Cómo se hace</b><small>{item.target[0]}–{item.target[1]} {item.unit === 's' ? 'segundos' : 'repeticiones'}. {item.hint}</small></span></button>
-          {mates.length > 0 && <p className="hot">Superserie con {mates.join(' y ')}. Descansas al acabar la vuelta.</p>}
+          {session.circuit && to > from && <p className="hot">Vuelta {Math.min(firstDone.length + 1, item.sets.length)} de {item.sets.length}{i < to ? ` · Después: ${exercises[session.items[i + 1].key]?.name}` : ' · Al acabar, descanso'}</p>}
+          {!session.circuit && mates.length > 0 && <p className="hot">Superserie con {mates.join(' y ')}. Descansas al acabar la vuelta.</p>}
           {item.note && <p>{item.note}</p>}
-          <div className="sets">
+          <div className={bare ? 'sets bare-sets' : 'sets'}>
             <div className="set head"><span>Serie</span><span>Antes</span><span>{ex.equipment.includes('Dumbbell') ? 'kg c/u' : 'kg'}</span><span>{item.unit === 's' ? 'Seg.' : 'Reps'}</span><span>Hecha</span></div>
             {item.sets.map((s, k) => (
               <div className={`set${s.done ? ' on' : ''}`} key={k}>
@@ -139,12 +150,11 @@ export default function Workout({ session, setSession, exercises, history, profi
           </div>
         </>}
         <button className="wide" onClick={() => setPicker('anadir')}>+ Añadir ejercicio</button>
-        {i < session.items.length - 1 ? <button className="primary" onClick={() => setIndex(i + 1)}>Siguiente ejercicio</button>
-          : left.length > 0 ? <button className="primary" onClick={() => setIndex(left[0])}>{left.length === 1 ? 'Te queda 1 ejercicio' : `Te quedan ${left.length} ejercicios`}</button>
-          : item && <button className="primary" onClick={() => setSheet('terminar')}>Terminar entreno</button>}
+        {!complete && nextButton}
       </main>
-      {testing && <section className="ask" role="group" aria-label="Serie de prueba"><b>¿Cuántas más podrías haber hecho?</b>
-        <div className="chips wrap">{LEFT.map(([v, t]) => <button key={v} onClick={() => answer(v)}>{t}</button>)}</div></section>}
+      {complete && !testing && <section className="ask">{nextButton}</section>}
+      {testing && <section className="ask" role="group" aria-label="Serie de prueba"><div className="title"><b>¿Cuántas más podrías haber hecho?</b><button className="link" onClick={() => answer(null)}>Ahora no</button></div>
+        <div className="six">{LEFT.map(([v, t]) => <button key={v} onClick={() => answer(v)}>{t}</button>)}</div></section>}
       {session.restEndsAt && <Rest endsAt={session.restEndsAt} onChange={v => setSession(s => ({ ...s, restEndsAt: v }))} />}
 
       {sheet === 'salir' && (

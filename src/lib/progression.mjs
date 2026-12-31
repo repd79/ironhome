@@ -14,9 +14,9 @@ export function firstWeight(ex, careful = false) {
 }
 
 export const lastEntry = (history, key) => entries(history, key)[0] ?? null;
-/** Veces que se hizo un ejercicio, la última primero. No cuentan la descarga ni las series de bajada. */
+/** Veces que se hizo un ejercicio, la última primero. No cuentan los entrenos con reloj, la descarga ni las series de bajada. */
 export function entries(history, key) {
-  const seen = history.filter(s => s.items.some(i => i.key === key));
+  const seen = history.filter(s => !s.clock && s.items.some(i => i.key === key));
   const list = seen.filter(s => !s.deload).map(s => { const i = s.items.find(x => x.key === key); return { ...i, sets: i.sets.filter(x => x.type !== 'B'), at: s.finishedAt }; }).filter(i => i.sets.length);
   if (list.length) list[0].at = seen[0].finishedAt;
   return list;

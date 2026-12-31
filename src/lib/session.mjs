@@ -18,18 +18,23 @@ export function buildItem(ex, plan, history, rehab = false, { careful = false, d
   };
 }
 
-/** La sesión es una copia: la rutina no cambia hasta que se guarda y se pide. */
-export function startSession({ day, exercises, history, now = Date.now(), careful = false, deload = false, gear = null, owned = null }) {
-  // En otro lugar, lo que no se puede hacer allí se cambia por algo parecido.
-  const used = new Set((day?.items ?? []).map(i => i.key));
-  const here = i => {
+/** El día tal como se puede hacer con ese material: lo que no, se cambia por algo parecido o se queda en missing. */
+export function atPlace(day, exercises, owned = null) {
+  const list = (day?.items ?? []).filter(i => exercises[i.key]), used = new Set(list.map(i => i.key)), missing = [];
+  const items = list.map(i => {
     if (!owned || day.rehab || canDo(exercises[i.key], owned)) return i;
     const key = (PATTERNS[patternOf(i.key)] ?? []).find(k => !used.has(k) && exercises[k] && canDo(exercises[k], owned));
-    if (key) used.add(key);
-    return key ? { ...i, key, note: `Hoy en lugar de ${exercises[i.key].name}, por el material.` } : null;
-  };
-  return { id: `s${now}`, dayId: day?.id ?? null, name: day?.name ?? 'Entreno libre', startedAt: now, restEndsAt: null, changed: false, rehab: Boolean(day?.rehab), deload: deload && !day?.rehab,
-    items: (day?.items ?? []).filter(i => exercises[i.key]).map(here).filter(Boolean).map(i => buildItem(exercises[i.key], i, history, day.rehab, { careful, deload: deload && !day.rehab, gear, now })) };
+    if (!key) { missing.push(i.key); return null; }
+    used.add(key);
+    return { ...i, key, note: `Hoy en lugar de ${exercises[i.key].name}, por el material.` };
+  }).filter(Boolean);
+  return { items, missing };
+}
+
+/** La sesión es una copia: la rutina no cambia hasta que se guarda y se pide. */
+export function startSession({ day, exercises, history, now = Date.now(), careful = false, deload = false, gear = null, owned = null }) {
+  return { id: `s${now}`, dayId: day?.id ?? null, name: day?.name ?? 'Entreno libre', startedAt: now, restEndsAt: null, changed: false, rehab: Boolean(day?.rehab), circuit: Boolean(day?.circuit), deload: deload && !day?.rehab,
+    items: atPlace(day, exercises, owned).items.map(i => buildItem(exercises[i.key], i, history, day.rehab, { careful, deload: deload && !day.rehab, gear, now })) };
 }
 
 export const doneSets = session => session.items.reduce((n, i) => n + i.sets.filter(s => s.done && s.type !== 'C').length, 0);
@@ -104,7 +109,8 @@ export function summary(record, history) {
   return { minutes: Math.max(1, Math.round((record.finishedAt - record.startedAt) / 60000)), sets: record.items.reduce((n, i) => n + i.sets.length, 0),
     volume: Math.round(record.items.reduce((n, i) => n + (i.unit === 's' ? 0 : i.sets.reduce((m, s) => m + s.kg * s.reps, 0)), 0)),
     rows: record.items.map(i => {
-      const past = history.flatMap(s => s.items.filter(x => x.key === i.key && x.sets.length)), prev = past[0], unit = i.unit === 's' ? 's' : 'reps';
+      if (record.clock) return { key: i.key, record: false, text: i.sets.length === 1 ? '1 vez' : `${i.sets.length} veces` };
+      const past = history.flatMap(s => (s.clock ? [] : s.items.filter(x => x.key === i.key && x.sets.length && (x.unit === 's') === (i.unit === 's')))), prev = past[0], unit = i.unit === 's' ? 's' : 'reps';
       const kg = prev && top(i.sets) - top(prev.sets), n = prev && reps(i.sets) - reps(prev.sets);
       return { key: i.key, record: past.length > 0 && top(i.sets) > Math.max(...past.map(x => top(x.sets))),
         text: !prev ? 'Primera vez' : kg ? `${kg > 0 ? '+' : '−'}${String(Math.abs(kg)).replace('.', ',')} kg` : n ? `${n > 0 ? '+' : '−'}${Math.abs(n)} ${unit}` : 'Igual que la última vez' };

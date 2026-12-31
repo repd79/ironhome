@@ -39,7 +39,7 @@ export default function LoadView({ exercise: ex, exercises, mass, kg: start, cla
 
   return (
     <>
-      <Viewer exercise={ex.key} className={className} joints={joints} onLayer={setLayer} />
+      <Viewer exercise={ex.key} className={className} joints={joints} onLayer={setLayer} scrolls={brief} />
       {on && (
         <section className="card loads" aria-label="Carga en las articulaciones">
           {!result && <p>Calculando…</p>}

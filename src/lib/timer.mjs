@@ -20,6 +20,6 @@ export const mmss = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0'
 /** Lo hecho en un entreno con reloj, para el historial. */
 export function clockRecord(wod, { startedAt, rounds, elapsed }, now = Date.now()) {
   const n = wod.items.length, done = i => (wod.mode === 'hiit' ? Math.floor((Math.min(wod.minutes, Math.floor((elapsed - PREP + 30) / 60)) - i + n - 1) / n) : rounds);
-  return { id: `s${startedAt}`, dayId: null, name: wod.name, startedAt, finishedAt: now,
+  return { id: `s${startedAt}`, dayId: null, name: wod.name, clock: true, startedAt, finishedAt: now,
     items: wod.items.map((x, i) => ({ key: x.key, effort: null, unit: x.unit, sets: Array.from({ length: Math.max(0, done(i)) }, () => ({ reps: x.reps[0], kg: 0 })) })).filter(x => x.sets.length) };
 }

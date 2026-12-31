@@ -48,3 +48,14 @@ export function fit(kg, last, weights) {
 }
 
 export const stepTo = (kg, weights, by) => { const list = [...weights.keys()]; return by > 0 ? list.find(w => w > kg) ?? kg : list.filter(w => w < kg).at(-1) ?? kg; };
+
+/** Tras la serie de prueba: el peso montable en la dirección pedida, sin pasarse del salto propuesto. */
+export function fitTest(kg, was, weights) {
+  if (!weights || kg === was) return kg;
+  const list = [...weights.keys()];
+  if (kg < was) return list.filter(w => w <= kg).at(-1) ?? Math.min(was, list[0]);
+  return list.filter(w => w > was && w <= kg + was * 0.05).at(-1) ?? was;
+}
+
+/** «4 6 8», «4, 6, 8» o «4,6,8»; con una sola coma se entiende como decimal. */
+export const parseWeights = text => [...new Set(text.split(/[\s;]+/).flatMap(t => { const x = t.replace(/^,+|,+$/g, ''); return x.split(',').length > 2 ? x.split(',') : [x.replace(',', '.')]; }).map(Number).filter(x => x > 0 && x <= 100))].sort((a, b) => a - b);

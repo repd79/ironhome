@@ -58,15 +58,15 @@ export default function Timer({ wod, exercises, onSave, onClose }) {
             <button onClick={paused === null ? pause : resume}>{paused === null ? 'Pausa' : 'Seguir'}</button>
             {mode === 'fortime' && elapsed > 10 && <button onClick={() => { setPaused(paused ?? Date.now()); setResult('Terminado'); }}>He terminado</button>}
           </div>}
-          {wod && !result && elapsed > 40 && <button onClick={() => { setPaused(paused ?? Date.now()); setResult('Terminado antes'); }}>Terminar ya</button>}
-          {wod && result && <button className="primary" disabled={mode === 'amrap' && !rounds} onClick={() => onSave(clockRecord(wod, { startedAt: start, rounds, elapsed }))}>Guardar entreno</button>}
-          <button onClick={reset}>{result ? 'Otra vez' : 'Parar'}</button>
+          {wod && !result && elapsed > 10 && <button className="wide" onClick={() => { setPaused(paused ?? Date.now()); setResult('Terminado antes'); }}>Terminar</button>}
+          {wod && result && <button className="primary" disabled={!clockRecord(wod, { startedAt: start, rounds, elapsed }).items.length} onClick={() => onSave(clockRecord(wod, { startedAt: start, rounds, elapsed }))}>Guardar entreno</button>}
+          {!wod && <button onClick={() => { if (result) reset(); else { pause(); setLeaving('parar'); } }}>{result ? 'Otra vez' : 'Parar'}</button>}
         </div>}
       </main>
       {leaving && <Sheet title={result ? '¿Salir sin guardar?' : '¿Parar el cronómetro?'} onClose={() => setLeaving(false)}>
         <p>{result ? 'Este entreno no se guardará.' : 'Está en pausa.'}</p>
         <button className="primary" onClick={() => { setLeaving(false); if (!result) resume(); }}>{result ? 'Volver' : 'Seguir'}</button>
-        <button className="danger" onClick={onClose}>Salir</button>
+        <button className="danger" onClick={() => { if (leaving === 'parar') { reset(); setLeaving(false); } else onClose(); }}>{result ? 'Salir' : 'Parar'}</button>
       </Sheet>}
     </Page>
   );

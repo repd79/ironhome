@@ -6,7 +6,7 @@ const post = (frame, message) => frame.contentWindow.postMessage({ app: 1, ...me
 /** Los ejercicios propios usan la animación del original. */
 const model = k => k.split('~')[0];
 
-export function Viewer({ exercise: key, className = 'viewer', joints = null, onLayer }) {
+export function Viewer({ exercise: key, className = 'viewer', joints = null, onLayer, scrolls = false }) {
   const exercise = model(key);
   const frame = useRef(null);
   const tell = useRef(onLayer);
@@ -23,7 +23,7 @@ export function Viewer({ exercise: key, className = 'viewer', joints = null, onL
   }, []);
   useEffect(() => { if (ready) post(frame.current, { tipo: 'ejercicio', k: exercise }); }, [ready, exercise]);
   useEffect(() => { if (ready) post(frame.current, { tipo: 'cargas', k: exercise, j: joints }); }, [ready, exercise, joints]);
-  return <iframe ref={frame} className={className} src="./visor/index.html?emb=1" title="Animación 3D del ejercicio" />;
+  return <iframe ref={frame} className={className} src={`./visor/index.html?emb=1${scrolls ? '&pasa=1' : ''}`} title="Animación 3D del ejercicio" />;
 }
 
 // Un visor oculto atiende, de uno en uno, miniaturas y posturas para el cálculo de cargas.

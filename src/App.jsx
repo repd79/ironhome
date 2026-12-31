@@ -56,7 +56,7 @@ export default function App() {
   const notify = useCallback((message, undo) => {
     clearTimeout(timer.current);
     setToast(message ? { message, undo } : null);
-    timer.current = setTimeout(() => setToast(null), 6000);
+    timer.current = setTimeout(() => setToast(null), undo ? 6000 : 3000);
   }, []);
   const undoable = useCallback((message, undo) => notify(message, undo), [notify]);
 
@@ -133,9 +133,12 @@ export default function App() {
     notify(`Añadido a «${target?.name ?? 'Mi rutina'}»`, () => setPlan(before));
     setInfo(null);
   };
-  const shuffle = () => {
-    const before = plan, variant = (plan.variant ?? 0) + 1;
-    setPlan({ ...generate({ exercises: base, ...user, variant }), next: 0, variant });
+  // Conserva los nombres y por dónde va la rotación. Con un día, solo cambia ese.
+  const shuffle = only => {
+    const before = plan, variant = (plan.variant ?? 0) + 1, made = generate({ exercises: base, ...user, variant });
+    const same = made.days.length === plan.days.length;
+    setPlan(only ? { ...plan, variant, days: plan.days.map((d, n) => (d.id === only ? { ...d, items: made.days[n].items } : d)) }
+      : { ...made, variant, next: plan.next % made.days.length, days: made.days.map((d, n) => (same ? { ...d, id: plan.days[n].id, name: plan.days[n].name } : d)) });
     notify('Otra combinación lista', () => setPlan(before));
   };
   const saveClock = record => {
@@ -171,9 +174,9 @@ export default function App() {
       ) : (
         <>
           <header className="bar top"><b className="logo">IRON<i>HEIM</i></b><button className="icon" aria-label="Ajustes" onClick={() => setScreen('ajustes')}>⚙</button></header>
-          {tab === 'hoy' && <Today plan={plan} exercises={exercises} session={session} history={history} blocked={profile?.blocked} level={user.level} onTimer={() => { setWod(null); setScreen('crono'); }} onCircuits={() => setScreen('circuitos')} places={{ list: user.places ?? [], at: user.place ?? 0 }} onPlace={place => setProfile(p => ({ ...p, place }))}
+          {tab === 'hoy' && <Today plan={plan} exercises={exercises} session={session} history={history} blocked={profile?.blocked} level={user.level} onTimer={() => { setWod(null); setScreen('crono'); }} onCircuits={() => setScreen('circuitos')} owned={user.places?.length > 1 ? user.owned : null} places={{ list: user.places ?? [], at: user.place ?? 0 }} onPlace={place => setProfile(p => ({ ...p, place }))}
             onStart={start} onResume={() => setScreen('entreno')} onSaveSession={() => finish(false)} onDiscard={discard} onSetup={setup} />}
-          {tab === 'rutina' && <Routine plan={plan} setPlan={setPlan} exercises={exercises} profile={user} favorites={favorites} onInfo={setInfo} onSetup={() => setScreen('rehacer')} onShuffle={shuffle} />}
+          {tab === 'rutina' && <Routine plan={plan} setPlan={setPlan} exercises={exercises} profile={user} favorites={favorites} onInfo={setInfo} onSetup={() => setScreen('rehacer')} onShuffle={shuffle} canOne={i => { const n = generate({ exercises: base, ...user }).days.length; return n === plan.days.length && i < n; }} />}
           {tab === 'ejercicios' && <main><h1>Ejercicios</h1><ExerciseList exercises={exercises} owned={user.owned} favorites={favorites} onInfo={setInfo}><SectionList onOpen={setSection} /><h3>Todos</h3></ExerciseList></main>}
           {tab === 'comida' && <Food food={food} setFood={setFood} profile={profile} onWeight={weight => setProfile(p => (p ? { ...p, weight } : p))} />}
           {tab === 'progreso' && <Progress history={history} setHistory={setHistory} exercises={exercises} profile={user} onSaveDay={saveDay} />}

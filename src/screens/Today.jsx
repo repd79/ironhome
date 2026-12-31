@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { Chips, Sheet, date } from '../ui.jsx';
 import { deloadDue } from '../lib/progression.mjs';
-import { doneSets, isStale } from '../lib/session.mjs';
+import { atPlace, doneSets, isStale } from '../lib/session.mjs';
 
-export default function Today({ plan, exercises, session, history, blocked, level, places, onPlace, onCircuits, onStart, onTimer, onResume, onSaveSession, onDiscard, onSetup }) {
+export default function Today({ plan, exercises, session, history, blocked, level, owned, places, onPlace, onCircuits, onStart, onTimer, onResume, onSaveSession, onDiscard, onSetup }) {
   const [pick, setPick] = useState(false);
   const days = plan.days;
   const day = days[plan.next % Math.max(1, days.length)];
+  const here = atPlace(day, exercises, owned);
   const week = history.filter(s => Date.now() - s.finishedAt < 7 * 86400000).length;
 
   return (
@@ -28,8 +29,9 @@ export default function Today({ plan, exercises, session, history, blocked, leve
         <section className="card">
           <p className="muted">Te toca</p>
           <h2>{day.name}</h2>
-          <p>{day.items.map(i => exercises[i.key]?.name).filter(Boolean).join(' · ') || 'Sin ejercicios todavía.'}</p>
-          <button className="primary" disabled={!day.items.length} onClick={() => onStart(day)}>Empezar</button>
+          <p>{here.items.map(i => exercises[i.key].name).join(' · ') || 'Sin ejercicios que puedas hacer aquí.'}</p>
+          {here.missing.length > 0 && <p className="muted">Sin material aquí para: {here.missing.map(k => exercises[k].name).join(', ')}.</p>}
+          <button className="primary" disabled={!here.items.length} onClick={() => onStart(day)}>Empezar</button>
           {deloadDue(history, level) && <><p>Llevas semanas seguidas apretando. Si notas cansancio, haz una semana con la mitad de series y un 10 % menos de peso.</p><button onClick={() => onStart(day, true)}>Empezar en semana suave</button></>}
           {days.length > 1 && <button onClick={() => setPick(true)}>Hacer otro día</button>}
         </section>

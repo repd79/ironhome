@@ -359,7 +359,9 @@ lienzo.addEventListener('pointerdown',e=>{ lienzo.setPointerCapture(e.pointerId)
 lienzo.addEventListener('pointermove',e=>{ const p=dedos.get(e.pointerId); if(!p) return; const dx=e.clientX-p[0],dy=e.clientY-p[1]; dedos.set(e.pointerId,[e.clientX,e.clientY]); if(dedos.size===1){ const q=dx*-.45; cam.az+=q; const n=performance.now(); giro=giro*.6+.4*Math.max(-400,Math.min(400,q*1000/Math.max(n-tm,8))); tm=n; cam.el=Math.max(-4,Math.min(80,cam.el+dy*.3)) } else { const [a,b]=[...dedos.values()],s=Math.hypot(a[0]-b[0],a[1]-b[1]); if(sep) acerca(sep/s); sep=s; giro=0 } sucio=true });
 for(const t of['pointerup','pointercancel']) lienzo.addEventListener(t,e=>{ dedos.delete(e.pointerId); sep=0; if(performance.now()-tm>90) giro=0 });
 function acerca(k){ cam.d=Math.max(14,Math.min(170,cam.d*k)); sucio=true }
-lienzo.addEventListener('wheel',e=>{ e.preventDefault(); meta=null; acerca(Math.exp(e.deltaY*.001)) },{passive:false});
+const PASA=new URLSearchParams(location.search).has('pasa'); if(PASA) lienzo.style.touchAction='pan-y';
+lienzo.addEventListener('pointercancel',e=>dedos.delete(e.pointerId));
+lienzo.addEventListener('wheel',e=>{ if(PASA) return; e.preventDefault(); meta=null; acerca(Math.exp(e.deltaY*.001)) },{passive:false});
 lienzo.addEventListener('dblclick',()=>viaja(EJ[ej].az,EJ[ej].el));
 lienzo.addEventListener('keydown',e=>{ const k={ArrowLeft:[-8,0],ArrowRight:[8,0],ArrowUp:[0,6],ArrowDown:[0,-6]}[e.key]; if(k){ e.preventDefault(); meta=null; cam.az+=k[0]; cam.el=Math.max(-4,Math.min(80,cam.el+k[1])); sucio=true } else if(e.key===' '){ e.preventDefault(); juega(!est.play) } });
 lienzo.addEventListener('webglcontextlost',e=>{ e.preventDefault(); window.__quieto=true }); lienzo.addEventListener('webglcontextrestored',()=>{ arma(); sube(E[ej]); window.__quieto=false; sucio=true });
