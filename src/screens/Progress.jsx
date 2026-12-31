@@ -1,18 +1,22 @@
 import React, { useState } from 'react';
-import { Page, date, useUI } from '../ui.jsx';
+import { Page, Sheet, date, useUI } from '../ui.jsx';
 import { weeklySets } from '../lib/session.mjs';
 import { curve, recovery } from '../lib/strength.mjs';
 import { volumeFor } from '../lib/generator.mjs';
 
 function Detail({ session, exercises, onChange, onDelete, onSaveDay, onClose }) {
+  const { notify } = useUI();
   const [items, setItems] = useState(session.items);
+  const [asking, setAsking] = useState(false);
+  const leave = () => (items === session.items ? onClose() : setAsking(true));
   const edit = (i, k, field, v) => setItems(items.map((x, n) => n !== i ? x : { ...x, sets: x.sets.map((s, m) => (m === k ? { ...s, [field]: v } : s)) }));
   const save = () => {
     onChange({ ...session, items: items.map(x => ({ ...x, sets: x.sets.map(s => ({ ...s, reps: Number(s.reps) || 0, kg: Number(s.kg) || 0 })) })) });
+    if (items !== session.items) notify('Cambios guardados');
     onClose();
   };
   return (
-    <Page title={session.name} onClose={onClose} actions={<button onClick={save}>Guardar</button>}>
+    <Page title={session.name} onClose={leave} actions={<button onClick={save}>Guardar</button>}>
       <main>
         <p className="muted">{date(session.finishedAt)} · {Math.max(1, Math.round((session.finishedAt - session.startedAt) / 60000))} min</p>
         {items.map((item, i) => (
@@ -21,9 +25,9 @@ function Detail({ session, exercises, onChange, onDelete, onSaveDay, onClose }) 
             {item.sets.map((s, k) => (
               <div className="set" key={k}>
                 <span>{k + 1}</span>
-                <input aria-label="Peso en kg" inputMode="decimal" value={s.kg} onChange={e => edit(i, k, 'kg', e.target.value.replace(',', '.').replace(/[^\d.]/g, ''))} />
-                <input aria-label={item.unit === 's' ? 'Segundos' : 'Repeticiones'} inputMode="numeric" value={s.reps} onChange={e => edit(i, k, 'reps', e.target.value.replace(/\D/g, ''))} />
-                <span className="muted">kg · {item.unit === 's' ? 's' : 'reps'}</span>
+                <input aria-label="Peso en kg" inputMode="decimal" value={s.kg} onFocus={e => e.target.select()} onChange={e => { const v = e.target.value.replace(',', '.').replace(/[^\d.]/g, ''); if (!(Number(v) > 500)) edit(i, k, 'kg', v); }} />
+                <input aria-label={item.unit === 's' ? 'Segundos' : 'Repeticiones'} inputMode="numeric" value={s.reps} onFocus={e => e.target.select()} onChange={e => edit(i, k, 'reps', e.target.value.replace(/\D/g, '').slice(0, 3))} />
+                <span className="muted">{exercises[item.key]?.equipment.includes('Dumbbell') ? 'kg c/u' : 'kg'} · {item.unit === 's' ? 's' : 'reps'}</span>
               </div>
             ))}
           </section>
@@ -31,6 +35,10 @@ function Detail({ session, exercises, onChange, onDelete, onSaveDay, onClose }) 
         <button className="wide" onClick={() => { onSaveDay(session); onClose(); }}>Guardar como día de mi rutina</button>
         <button className="wide danger" onClick={() => { onDelete(); onClose(); }}>Borrar entreno</button>
       </main>
+      {asking && <Sheet title="¿Guardar los cambios?" onClose={() => setAsking(false)}>
+        <button className="primary" onClick={save}>Guardar</button>
+        <button className="danger" onClick={onClose}>Salir sin guardar</button>
+      </Sheet>}
     </Page>
   );
 }
@@ -68,7 +76,7 @@ export default function Progress({ history, setHistory, exercises, profile, onSa
   const tired = recovery(history, exercises);
   const max = muscles[0]?.[1] ?? 1;
   const best = {};
-  for (const s of history) for (const item of s.items) for (const set of item.sets) if (set.kg > (best[item.key] ?? 0)) best[item.key] = set.kg;
+  for (const s of history) for (const item of s.items) for (const set of item.sets) if (set.reps > 0 && set.kg > (best[item.key] ?? 0)) best[item.key] = set.kg;
   const current = history.find(s => s.id === open);
   return (
     <main>

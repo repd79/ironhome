@@ -55,10 +55,12 @@ export default function App() {
 
   const notify = useCallback((message, undo) => {
     clearTimeout(timer.current);
-    setToast({ message, undo });
+    setToast(message ? { message, undo } : null);
     timer.current = setTimeout(() => setToast(null), 6000);
   }, []);
   const undoable = useCallback((message, undo) => notify(message, undo), [notify]);
+
+  useEffect(() => { window.scrollTo(0, 0); }, [tab]);
 
   useEffect(() => {
     const back = () => {
@@ -120,7 +122,8 @@ export default function App() {
       if (before.days.length) notify('Rutina nueva creada', () => setPlan(before));
     }
     setScreen(null);
-    setTab(generated ? 'rutina' : 'hoy');
+    if (!generated && plan.days.length && !next.blocked) notify('Datos guardados');
+    else setTab(generated && plan.days.length ? 'rutina' : 'hoy');
   };
   const target = plan.days[plan.next % Math.max(1, plan.days.length)];
   const addToRoutine = key => {
@@ -159,19 +162,19 @@ export default function App() {
     notify('Añadido a tu rutina', () => setPlan(before));
   };
   const setup = () => setScreen('alta');
-  const onboarding = screen === 'alta' || (!profile && !skipped);
+  const onboarding = screen === 'alta' || screen === 'rehacer' || (!profile && !skipped);
 
   return (
     <UI.Provider value={{ notify, undoable }}>
       {onboarding ? (
-        <Onboarding exercises={exercises} initial={profile && user} onDone={completeSetup} onSkip={() => { setSkipped(true); setScreen(null); }} />
+        <Onboarding exercises={exercises} initial={profile && user} hasPlan={plan.days.length > 0 && screen !== 'rehacer'} onDone={completeSetup} onSkip={() => { setSkipped(true); setScreen(null); }} />
       ) : (
         <>
           <header className="bar top"><b className="logo">IRON<i>HEIM</i></b><button className="icon" aria-label="Ajustes" onClick={() => setScreen('ajustes')}>⚙</button></header>
           {tab === 'hoy' && <Today plan={plan} exercises={exercises} session={session} history={history} blocked={profile?.blocked} level={user.level} onTimer={() => { setWod(null); setScreen('crono'); }} onCircuits={() => setScreen('circuitos')} places={{ list: user.places ?? [], at: user.place ?? 0 }} onPlace={place => setProfile(p => ({ ...p, place }))}
             onStart={start} onResume={() => setScreen('entreno')} onSaveSession={() => finish(false)} onDiscard={discard} onSetup={setup} />}
-          {tab === 'rutina' && <Routine plan={plan} setPlan={setPlan} exercises={exercises} profile={user} favorites={favorites} onInfo={setInfo} onSetup={setup} onShuffle={shuffle} />}
-          {tab === 'ejercicios' && <main><h1>Ejercicios</h1><SectionList onOpen={setSection} /><h3>Todos</h3><ExerciseList exercises={exercises} owned={user.owned} favorites={favorites} onInfo={setInfo} /></main>}
+          {tab === 'rutina' && <Routine plan={plan} setPlan={setPlan} exercises={exercises} profile={user} favorites={favorites} onInfo={setInfo} onSetup={() => setScreen('rehacer')} onShuffle={shuffle} />}
+          {tab === 'ejercicios' && <main><h1>Ejercicios</h1><ExerciseList exercises={exercises} owned={user.owned} favorites={favorites} onInfo={setInfo}><SectionList onOpen={setSection} /><h3>Todos</h3></ExerciseList></main>}
           {tab === 'comida' && <Food food={food} setFood={setFood} profile={profile} onWeight={weight => setProfile(p => (p ? { ...p, weight } : p))} />}
           {tab === 'progreso' && <Progress history={history} setHistory={setHistory} exercises={exercises} profile={user} onSaveDay={saveDay} />}
           <nav className="tabs">{TABS.map(([id, name]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{name}</button>)}</nav>

@@ -96,7 +96,7 @@ export function afterSet(items, i) {
 
 export const removeAt = (items, i) => items.map((x, n) => (n === i - 1 && x.link && !items[i].link ? { ...x, link: false } : x)).filter((_, n) => n !== i);
 
-const top = sets => Math.max(0, ...sets.map(s => s.kg));
+const top = sets => Math.max(0, ...sets.filter(s => s.reps > 0).map(s => s.kg));
 const reps = sets => sets.reduce((n, s) => n + s.reps, 0);
 
 /** Resumen al terminar: comparación con la vez anterior y récords de peso. */

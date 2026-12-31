@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { Page, Sheet } from '../ui.jsx';
+import { Page, Sheet, date, useUI } from '../ui.jsx';
 import Info from './Info.jsx';
 import { toCSV } from '../lib/session.mjs';
-import { exportData, importData, KEYS, PREFIX } from '../lib/store.js';
+import { exportData, importData, readBackup, KEYS, PREFIX } from '../lib/store.js';
 
 const BackupFile = registerPlugin('BackupFile');
 
 export default function Settings({ onClose, onSetup, onGear, history, exercises }) {
-  const [message, setMessage] = useState('');
+  const { notify: setMessage } = useUI();
+  const [found, setFound] = useState(null);
   const [pending, setPending] = useState(null);
   const [wipe, setWipe] = useState(false);
   const [info, setInfo] = useState(false);
@@ -34,8 +35,10 @@ export default function Settings({ onClose, onSetup, onGear, history, exercises 
     catch { setMessage('Selecciona y copia el texto de abajo.'); }
   };
   const restore = () => {
-    try { importData(pending); window.location.reload(); }
-    catch (e) { setMessage(e.message); setPending(null); }
+    const before = exportData();
+    importData(pending);
+    setFound(null);
+    setMessage('Copia restaurada', () => importData(before));
   };
 
   return (
@@ -52,12 +55,18 @@ export default function Settings({ onClose, onSetup, onGear, history, exercises 
         {backup && <textarea readOnly aria-label="Copia" value={backup} onFocus={e => e.target.select()} />}
         <label className="field">Restaurar desde un archivo<input type="file" accept=".json,application/json" onChange={async e => { const f = e.target.files[0]; setPending(f ? await f.text() : null); }} /></label>
         <textarea aria-label="Pegar copia" placeholder="Pega aquí una copia para restaurarla" onChange={e => setPending(e.target.value.trim() || null)} />
-        <button className="wide" disabled={!pending} onClick={restore}>Restaurar (sustituye lo actual)</button>
-        {message && <p className="warn" role="status">{message}</p>}
+        <button className="wide" disabled={!pending} onClick={() => { const b = readBackup(pending); if (b) setFound(b); else setMessage('Esto no es una copia de Ironheim.'); }}>Restaurar</button>
         <button className="wide danger" onClick={() => setWipe(true)}>Borrar todos mis datos</button>
         <h3>Créditos</h3>
         <p className="muted">Animaciones y visor 3D propios; base del cuerpo MakeHuman (CC0). Datos de ejercicios adaptados de MoveKit (CC BY 4.0). Tipografía Mona Sans (OFL). La app no es consejo médico.</p>
       </main>
+      {found && (
+        <Sheet title="¿Restaurar esta copia?" onClose={() => setFound(null)}>
+          <p>Tiene {found.workouts === 1 ? '1 entreno' : `${found.workouts} entrenos`}{found.last ? `, el último del ${date(found.last)}` : ''}. Sustituye todo lo que hay ahora en la app.</p>
+          <button className="primary" onClick={restore}>Restaurar</button>
+          <button onClick={() => setFound(null)}>Cancelar</button>
+        </Sheet>
+      )}
       {wipe && (
         <Sheet title="¿Borrar todo?" onClose={() => setWipe(false)}>
           <p>Se borran rutina, historial y perfil de este dispositivo. No se puede deshacer.</p>

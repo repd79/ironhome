@@ -17,7 +17,7 @@ function Setup({ initial, known, onDone, onClose }) {
   return (
     <Page title="Mi plan de comidas" onClose={onClose}>
       <main>
-        <h3>Objetivo</h3><Chips label="Objetivo" value={p.goal} onChange={goal => set({ goal })} options={GOALS} />
+        <h3>Objetivo</h3><Chips wrap label="Objetivo" value={p.goal} onChange={goal => set({ goal })} options={GOALS} />
         {p.goal === 'fondo' && <label className="field">Minutos de fondo a la semana<NumInput value={p.endurance} min={0} max={2000} onChange={endurance => set({ endurance })} /></label>}
         <h3>Sobre ti</h3>
         <Chips label="Sexo para el cálculo" value={p.sex} onChange={sex => set({ sex })} options={[['mujer', 'Mujer'], ['hombre', 'Hombre']]} />
@@ -25,8 +25,8 @@ function Setup({ initial, known, onDone, onClose }) {
           <label key={k}>{t}<input inputMode="decimal" value={p[k]} onChange={e => set({ [k]: e.target.value.replace(',', '.').replace(/[^\d.]/g, '') })} /></label>
         ))}</div>
         <h3>Tu día a día{p.goal === 'fondo' ? ', sin contar el fondo' : ', con tus entrenos'}</h3>
-        <Chips label="Actividad" value={p.activity} onChange={activity => set({ activity })} options={[[1.4, 'Sentado'], [1.6, 'Algo activo'], [1.8, 'Muy activo']]} />
-        <h3>Cómo comes</h3><Chips label="Dieta" value={p.diet} onChange={diet => set({ diet })} options={DIETS} />
+        <Chips wrap label="Actividad" value={p.activity} onChange={activity => set({ activity })} options={[[1.4, 'Sentado'], [1.6, 'Algo activo'], [1.8, 'Muy activo']]} />
+        <h3>Cómo comes</h3><Chips wrap label="Dieta" value={p.diet} onChange={diet => set({ diet })} options={DIETS} />
         <h3>No puedo tomar</h3>
         <Chips wrap label="Evitar" value={p.avoid} onChange={v => set({ avoid: p.avoid.includes(v) ? p.avoid.filter(x => x !== v) : [...p.avoid, v] })} options={AVOID} />
         {p.avoid.length > 0 && <p className="muted">Filtra por ingredientes. Si tienes alergia o celiaquía, comprueba siempre la etiqueta y las trazas.</p>}
@@ -34,7 +34,7 @@ function Setup({ initial, known, onDone, onClose }) {
         {block && <p className="warn">{block}</p>}
         {gaps.length > 0 && <p className="warn">Con esos filtros no hay recetas de: {gaps.join(', ')}. Ese hueco quedará vacío.</p>}
       </main>
-      <footer className="foot"><button className="primary" disabled={!valid || Boolean(block)} onClick={() => onDone(num)}>Crear mi semana</button></footer>
+      <footer className="foot">{!valid && <p className="muted">Escribe tu edad, una altura entre 120 y 230 cm y un peso entre 30 y 300 kg.</p>}<button className="primary" disabled={!valid || Boolean(block)} onClick={() => onDone(num)}>Crear mi semana</button></footer>
     </Page>
   );
 }

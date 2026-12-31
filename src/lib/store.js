@@ -30,8 +30,17 @@ export function useStored(key, initial) {
 
 export const exportData = () => JSON.stringify({ format: 'ironheim-2', data: Object.fromEntries(KEYS.map(k => [k, JSON.parse(localStorage.getItem(PREFIX + k) ?? 'null')])) });
 
+/** Lee una copia sin aplicarla. Devuelve null si no es de Ironheim. */
+export function readBackup(text) {
+  try {
+    const parsed = JSON.parse(text), h = parsed?.data?.history;
+    return parsed?.format === 'ironheim-2' && parsed.data && (h == null || Array.isArray(h)) ? { ...parsed, workouts: h?.length ?? 0, last: h?.[0]?.finishedAt ?? null } : null;
+  } catch { return null; }
+}
+
 export function importData(text) {
-  const parsed = JSON.parse(text);
-  if (parsed?.format !== 'ironheim-2' || !parsed.data || !Array.isArray(parsed.data.history)) throw new Error('No es una copia de Ironheim.');
+  const parsed = readBackup(text);
+  if (!parsed) throw new Error('Esto no es una copia de Ironheim.');
   for (const k of KEYS) localStorage.setItem(PREFIX + k, JSON.stringify(parsed.data[k] ?? null));
+  window.dispatchEvent(new StorageEvent('storage'));
 }

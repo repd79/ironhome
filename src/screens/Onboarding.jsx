@@ -4,7 +4,7 @@ import { EquipGrid } from './Gear.jsx';
 import { PRESETS, canDo } from '../lib/equipment.mjs';
 import { ZONES, generate, screening } from '../lib/generator.mjs';
 
-export default function Onboarding({ exercises, initial, onDone, onSkip }) {
+export default function Onboarding({ exercises, initial, hasPlan, onDone, onSkip }) {
   const [step, setStep] = useState(0);
   const [p, setP] = useState(initial ?? { owned: PRESETS.cuerpo.items, level: 'principiante', goal: 'musculo', days: 3, minutes: 45, age: '', symptoms: false, condition: false, active: true, pregnant: false, clearance: false });
   const set = patch => setP(old => ({ ...old, ...patch }));
@@ -12,7 +12,10 @@ export default function Onboarding({ exercises, initial, onDone, onSkip }) {
   const count = Object.values(exercises).filter(e => canDo(e, p.owned)).length;
   const blocked = screening({ ...p, age: Number(p.age) || 0 });
 
-  const finish = () => {
+  const kilos = Number(p.weight) >= 30 && Number(p.weight) <= 300;
+  const lack = !p.age ? 'Escribe tu edad para seguir.' : !kilos ? 'Escribe un peso entre 30 y 300 kg.' : '';
+  const finish = (keep = false) => {
+    if (keep) return onDone({ ...p, blocked }, null);
     if (blocked) return onDone({ ...p, blocked }, null);
     onDone({ ...p, blocked: null }, generate({ exercises, ...p }));
   };
@@ -27,15 +30,15 @@ export default function Onboarding({ exercises, initial, onDone, onSkip }) {
       <main>
         {step === 0 && <>
           <h1>¿Con qué entrenas?</h1>
-          <Chips label="Atajos" options={Object.entries(PRESETS).map(([k, v]) => [k, v.name])}
+          <Chips wrap label="Atajos" options={Object.entries(PRESETS).map(([k, v]) => [k, v.name])}
             value={Object.keys(PRESETS).find(k => String(PRESETS[k].items) === String(p.owned))} onChange={k => set({ owned: PRESETS[k].items })} />
           <EquipGrid owned={p.owned} onChange={owned => set({ owned })} />
         </>}
         {step === 1 && <>
           <h1>Tu objetivo</h1>
-          <Chips label="Objetivo" value={p.goal} onChange={goal => set({ goal })} options={[['musculo', 'Músculo'], ['fuerza', 'Fuerza'], ['salud', 'Salud general'], ['grasa', 'Perder grasa']]} />
+          <Chips wrap label="Objetivo" value={p.goal} onChange={goal => set({ goal })} options={[['musculo', 'Músculo'], ['fuerza', 'Fuerza'], ['salud', 'Salud general'], ['grasa', 'Perder grasa']]} />
           <h3>Nivel</h3>
-          <Chips label="Nivel" value={p.level} onChange={level => set({ level })} options={[['principiante', 'Menos de 6 meses'], ['intermedio', '6 meses a 2 años'], ['avanzado', 'Más de 2 años']]} />
+          <Chips wrap label="Nivel" value={p.level} onChange={level => set({ level })} options={[['principiante', 'Menos de 6 meses'], ['intermedio', '6 meses a 2 años'], ['avanzado', 'Más de 2 años']]} />
           <h3>Días por semana</h3>
           <Chips label="Días" value={p.days} onChange={days => set({ days })} options={[1, 2, 3, 4, 5, 6].map(n => [n, String(n)])} />
           {p.days >= 5 && p.level === 'principiante' && <p className="muted">Con menos de 6 meses de práctica te preparo 4 días.</p>}
@@ -69,7 +72,11 @@ export default function Onboarding({ exercises, initial, onDone, onSkip }) {
       <footer className="foot">
         {step < 2
           ? <button className="primary" onClick={() => setStep(step + 1)}>Seguir{step === 0 ? ` · ${count} ejercicios` : ''}</button>
-          : <button className="primary" disabled={!p.age || !(Number(p.weight) >= 30 && Number(p.weight) <= 300)} onClick={finish}>{blocked && p.age ? 'Entrar sin plan' : 'Crear mi rutina'}</button>}
+          : <>
+            {lack && <p className="muted">{lack}</p>}
+            {hasPlan && <button className="primary" disabled={Boolean(lack)} onClick={() => finish(true)}>Guardar datos</button>}
+            {!(hasPlan && blocked) && <button className={hasPlan ? 'wide' : 'primary'} disabled={Boolean(lack)} onClick={() => finish()}>{hasPlan ? 'Guardar y rehacer la rutina' : blocked && p.age ? 'Entrar sin plan' : 'Crear mi rutina'}</button>}
+          </>}
       </footer>
     </div>
   );

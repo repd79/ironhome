@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Chips, Page } from '../ui.jsx';
+import { Chips, Page, Sheet } from '../ui.jsx';
 import { HELP, MODES, clock, clockRecord, mmss } from '../lib/timer.mjs';
 import { beep } from '../lib/beep.js';
 
@@ -27,10 +27,14 @@ export default function Timer({ wod, exercises, onSave, onClose }) {
     before.current = start === null ? '' : c.phase;
     if (start !== null && c.over && !result) setResult(mode === 'amrap' ? `${rounds} rondas` : mode === 'fortime' ? 'Tiempo máximo alcanzado' : 'Completado');
   }, [c.phase, start]);
+  const [leaving, setLeaving] = useState(false);
+  const pause = () => setPaused(paused ?? Date.now());
+  const resume = () => { setStart(start + Date.now() - paused); setNow(Date.now()); setPaused(null); };
+  const leave = () => { if (start === null || (result && !wod)) onClose(); else { if (!result) pause(); setLeaving(true); } };
   const reset = () => { setStart(null); setPaused(null); setRounds(0); setResult(''); };
 
   return (
-    <Page title="Cronómetro" onClose={onClose}>
+    <Page title="Cronómetro" onClose={leave}>
       <main>
         {start === null ? <>
           {wod ? <>
@@ -51,7 +55,7 @@ export default function Timer({ wod, exercises, onSave, onClose }) {
             : <ol className="muted">{wod.items.map(x => <li key={x.key}>{x.reps[0]}{x.unit === 's' ? ' s' : ''} {exercises[x.key].name}</li>)}</ol>)}
           {(mode === 'amrap' || mode === 'fortime') && <button className="wide" disabled={Boolean(result) && !wod} onClick={() => setRounds(rounds + 1)}>Rondas: {rounds} · sumar una</button>}
           {!result && <div className="row">
-            <button onClick={() => { if (paused === null) setPaused(Date.now()); else { setStart(start + Date.now() - paused); setNow(Date.now()); setPaused(null); } }}>{paused === null ? 'Pausa' : 'Seguir'}</button>
+            <button onClick={paused === null ? pause : resume}>{paused === null ? 'Pausa' : 'Seguir'}</button>
             {mode === 'fortime' && elapsed > 10 && <button onClick={() => { setPaused(paused ?? Date.now()); setResult('Terminado'); }}>He terminado</button>}
           </div>}
           {wod && !result && elapsed > 40 && <button onClick={() => { setPaused(paused ?? Date.now()); setResult('Terminado antes'); }}>Terminar ya</button>}
@@ -59,6 +63,11 @@ export default function Timer({ wod, exercises, onSave, onClose }) {
           <button onClick={reset}>{result ? 'Otra vez' : 'Parar'}</button>
         </div>}
       </main>
+      {leaving && <Sheet title={result ? '¿Salir sin guardar?' : '¿Parar el cronómetro?'} onClose={() => setLeaving(false)}>
+        <p>{result ? 'Este entreno no se guardará.' : 'Está en pausa.'}</p>
+        <button className="primary" onClick={() => { setLeaving(false); if (!result) resume(); }}>{result ? 'Volver' : 'Seguir'}</button>
+        <button className="danger" onClick={onClose}>Salir</button>
+      </Sheet>}
     </Page>
   );
 }

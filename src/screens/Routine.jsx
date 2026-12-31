@@ -11,6 +11,7 @@ const newId = () => `d${Date.now()}${Math.floor(Math.random() * 1000)}`;
 export default function Routine({ plan, setPlan, exercises, profile, favorites, onInfo, onSetup, onShuffle }) {
   const { undoable } = useUI();
   const [open, setOpen] = useState(plan.days[0]?.id);
+  const [editing, setEditing] = useState(null);
   const [adding, setAdding] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const day = plan.days.find(d => d.id === open) ?? plan.days[0];
@@ -18,7 +19,7 @@ export default function Routine({ plan, setPlan, exercises, profile, favorites, 
   const change = (next, message) => { if (message) { const before = plan; undoable(message, () => setPlan(before)); } setPlan(next); };
   const setDay = (patch, message) => change({ ...plan, days: plan.days.map(d => (d.id === day.id ? { ...d, ...patch } : d)) }, message);
   const setItem = (i, patch) => setDay({ items: day.items.map((x, n) => (n === i ? { ...x, ...patch } : x)) });
-  const move = (i, by) => { const items = [...day.items]; const [x] = items.splice(i, 1); items.splice(i + by, 0, { ...x, link: false }); if (i > 0) items[i - 1] = { ...items[i - 1], link: false }; setDay({ items }); };
+  const move = (i, by) => { const items = [...day.items]; const [x] = items.splice(i, 1); items.splice(i + by, 0, { ...x, link: false }); setEditing(i + by); if (i > 0) items[i - 1] = { ...items[i - 1], link: false }; setDay({ items }); };
   const addDay = copy => {
     const d = { id: newId(), name: copy ? `${day.name} (copia)` : `Día ${plan.days.length + 1}`, items: copy ? day.items.map(i => ({ ...i })) : [] };
     change({ ...plan, days: [...plan.days, d] });
@@ -29,7 +30,7 @@ export default function Routine({ plan, setPlan, exercises, profile, favorites, 
     <main>
       <h1>Mi rutina</h1>
       <div className="chips">
-        {plan.days.map(d => <button key={d.id} aria-pressed={d.id === day?.id} onClick={() => setOpen(d.id)}>{d.name}</button>)}
+        {plan.days.map(d => <button key={d.id} aria-pressed={d.id === day?.id} onClick={() => { setOpen(d.id); setEditing(null); }}>{d.name}</button>)}
         <button onClick={() => addDay(false)}>+ Día</button>
       </div>
       {plan.missing?.includes('tironH') && plan.missing.includes('tironV') && <p className="warn">Sin barra, gomas, TRX ni mancuernas la espalda no se puede entrenar bien.</p>}
@@ -40,19 +41,21 @@ export default function Routine({ plan, setPlan, exercises, profile, favorites, 
           if (!e) return null;
           return (
             <section className="card" key={`${item.key}-${i}`}>
-              <button className="bare" onClick={() => onInfo(item.key)}><Thumb exercise={item.key} /><span><b>{e.name}</b><small>{e.material}</small></span></button>
-              <div className="nums">
-                {[['Series', item.sets, v => setItem(i, { sets: v }), 1, 10], ['Desde', item.reps[0], v => setItem(i, { reps: [v, Math.max(v, item.reps[1])] }), 1, 100],
-                  ['Hasta', item.reps[1], v => setItem(i, { reps: [Math.min(v, item.reps[0]), v] }), 1, 100], ['Descanso', item.rest, v => setItem(i, { rest: v }), 0, 600]].map(([name, value, apply, min, max]) => (
+              <button className="bare" onClick={() => onInfo(item.key)}><Thumb exercise={item.key} /><span><b>{e.name}</b><small className="hot">{item.sets} × {item.reps[0]}–{item.reps[1]}{item.unit === 's' ? ' s' : ''} · descanso {Math.floor(item.rest / 60)}:{String(item.rest % 60).padStart(2, '0')}</small><small>{e.material}</small></span></button>
+              {editing !== i && item.link && <small className="hot">En superserie con el siguiente</small>}
+              <button aria-expanded={editing === i} onClick={() => setEditing(editing === i ? null : i)}>{editing === i ? 'Listo' : 'Editar'}</button>
+              {editing === i && <><div className="nums">
+                {[['Series', item.sets, v => setItem(i, { sets: v }), 1, 10], [item.unit === 's' ? 'Seg. mín.' : 'Reps mín.', item.reps[0], v => setItem(i, { reps: [v, Math.max(v, item.reps[1])] }), 1, 100],
+                  [item.unit === 's' ? 'Seg. máx.' : 'Reps máx.', item.reps[1], v => setItem(i, { reps: [Math.min(v, item.reps[0]), v] }), 1, 100], ['Descanso (s)', item.rest, v => setItem(i, { rest: v }), 0, 600]].map(([name, value, apply, min, max]) => (
                   <label key={name}>{name}<NumInput value={value} min={min} max={max} onChange={apply} /></label>
                 ))}
               </div>
               <div className="row">
                 <button className="icon" disabled={!i} onClick={() => move(i, -1)} aria-label="Subir">↑</button>
                 <button className="icon" disabled={i === day.items.length - 1} onClick={() => move(i, 1)} aria-label="Bajar">↓</button>
-                <button onClick={() => setDay({ items: removeAt(day.items, i) }, `Quitado: ${e.name}`)}>Quitar</button>
+                <button onClick={() => { setEditing(null); setDay({ items: removeAt(day.items, i) }, `Quitado: ${e.name}`); }}>Quitar</button>
               </div>
-              {i < day.items.length - 1 && <button aria-pressed={Boolean(item.link)} onClick={() => setItem(i, { link: !item.link })}>{item.link ? 'En superserie con el siguiente' : 'Unir con el siguiente (superserie)'}</button>}
+              {i < day.items.length - 1 && <button aria-pressed={Boolean(item.link)} onClick={() => setItem(i, { link: !item.link })}>{item.link ? 'En superserie con el siguiente' : 'Unir con el siguiente (superserie)'}</button>}</>}
             </section>
           );
         })}

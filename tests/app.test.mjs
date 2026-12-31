@@ -280,3 +280,14 @@ test('otra combinación cambia ejercicios y respeta el material', () => {
   assert.notDeepEqual(a.days.map(d => d.items.map(i => i.key)), b.days.map(d => d.items.map(i => i.key)));
   assert.ok(b.days.every(d => d.items.every(i => canDo(exercises[i.key], o)) && new Set(d.items.map(i => i.key)).size === d.items.length));
 });
+
+import { matches as finds } from '../src/lib/search.mjs';
+test('la búsqueda admite una errata solo cuando se le pide', () => {
+  for (const q of ['sentdilla', 'sentadila', 'sentadilña', 'senttadilla']) assert.ok(finds('Sentadilla goblet', q, true), q);
+  assert.equal(finds('Sentadilla goblet', 'sentdilla'), false);
+  assert.equal(finds('Sentadilla goblet', 'press', true), false);
+});
+test('una serie sin repeticiones no cuenta como récord', () => {
+  const r = { ...past(0, 612, 0), startedAt: 0 };
+  assert.equal(summary(r, [past(3, 40, 10)]).rows[0].record, false);
+});

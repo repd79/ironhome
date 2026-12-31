@@ -64,13 +64,18 @@ export function SectionPage({ id, exercises, owned, busy, onInfo, onStart, onClo
           {busy ? 'Tienes un entreno a medias' : ready.length ? `Empezar · ${ready.length} ejercicios` : 'Te falta material'}
         </button>
       </footer>
-      {ask && (
+      {ask === 'stop' && (
+        <Sheet title="No hagas estos ejercicios" onClose={() => setAsk(false)}>
+          <p className="warn" role="alert">Busca atención médica ahora. Si es grave, llama al 112.</p>
+          <button className="primary" onClick={() => setAsk(false)}>Entendido</button>
+        </Sheet>
+      )}
+      {ask === true && (
         <Sheet title="Antes de empezar" onClose={() => setAsk(false)}>
           <p>¿Te pasa algo de esto?</p>
           <ul>{s.flags.map(f => <li key={f}>{f}</li>)}</ul>
           <button className="primary" onClick={start}>Nada de esto, empezar</button>
           <button onClick={() => setAsk('stop')}>Sí, alguna</button>
-          {ask === 'stop' && <p className="warn" role="alert">No hagas estos ejercicios. Busca atención médica ahora; si es grave, llama al 112.</p>}
         </Sheet>
       )}
     </Page>
