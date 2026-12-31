@@ -108,12 +108,44 @@ export function nutrients(items) {
   return { kcal, protein, carbs, fat };
 }
 
-export function serve(recipe, meal, target) {
+export function serve(recipe, meal, target, scale = 1) {
   const share = MEALS.find(m => m[0] === meal)[2];
-  const factor = Math.min(2.5, Math.max(0.5, target.kcal * share / nutrients(recipe.items).kcal));
+  const factor = Math.min(2.5, Math.max(0.5, target.kcal * share * scale / nutrients(recipe.items).kcal));
   const items = portion(recipe, factor);
   return { id: recipe.id, items, ...nutrients(items) };
 }
+
+/** Lo que añade la persona: [kcal, proteína, hidratos, grasa] por 100 g y los gramos que come. */
+export const extraNutrients = ({ per, g }) => { const [kcal, protein, carbs, fat] = per.map(v => Math.round(v * g / 100)); return { kcal, protein, carbs, fat }; };
+
+/** Un día con lo añadido. Lo que va «en lugar de» quita la receta; el resto se ajusta, sin bajar de 3/4 ni pasar de 5/4 de su ración. */
+export function dayPlan(day, target, extras = []) {
+  const swapped = new Set(extras.filter(x => x.instead).map(x => x.meal));
+  const slots = MEALS.map(([meal, name, share]) => ({ meal, name, share, r: RECIPES.find(r => r.id === day[meal]) ?? null, extras: extras.filter(x => x.meal === meal), swapped: swapped.has(meal) }));
+  const left = slots.filter(s => s.r && !s.swapped).reduce((n, s) => n + s.share, 0);
+  const all = slots.filter(s => s.r || s.swapped).reduce((n, s) => n + s.share, 0);
+  const eaten = extras.reduce((n, x) => n + extraNutrients(x).kcal, 0);
+  const scale = extras.length && left ? Math.min(1.25, Math.max(0.75, (target.kcal * all - eaten) / (target.kcal * left))) : 1;
+  const meals = slots.map(s => ({ ...s, s: s.r && !s.swapped ? serve(s.r, s.meal, target, scale) : null }));
+  const parts = [...meals.map(m => m.s).filter(Boolean), ...extras.map(extraNutrients)];
+  return { meals, scale, total: Object.fromEntries(['kcal', 'protein', 'carbs', 'fat'].map(k => [k, parts.reduce((n, x) => n + x[k], 0)])) };
+}
+const served = (week, target, extras) => week.flatMap((day, i) => dayPlan(day, target, extras.filter(x => x.day === i)).meals.map(m => m.s).filter(Boolean));
+
+/** Lunes de la semana de una fecha: lo añadido solo vale para su semana. */
+export function monday(t = Date.now()) { const d = new Date(t); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
+
+/** Revisa un producto escrito a mano. Devuelve el fallo, o null. */
+export function productError({ name, per }) {
+  if (!name.trim()) return 'Ponle un nombre.';
+  if (per.some(v => v === '' || !Number.isFinite(Number(v)) || Number(v) < 0)) return 'Escribe calorías, proteína, hidratos y grasa. Si no tiene, pon 0.';
+  const [kcal, p, c, f] = per.map(Number);
+  if (kcal > 900) return 'Más de 900 kcal por 100 g no puede ser. Mira que no hayas puesto los kJ.';
+  if (p + c + f > 101) return 'Proteína, hidratos y grasa suman más de 100 g. Revisa que sean por 100 g.';
+  return null;
+}
+/** Aviso, sin bloquear, si las calorías no cuadran con lo demás (fibra y alcohol lo explican a veces). */
+export function productDoubt(per) { const [kcal, p, c, f] = per.map(Number), sum = Math.round(4 * p + 4 * c + 9 * f); return Math.abs(sum - kcal) > Math.max(40, kcal * 0.25) ? `Con esos números saldrían unas ${sum} kcal. Compruébalo en la etiqueta.` : null; }
 
 export function options(meal, prefs) { return RECIPES.filter(r => r.meal === meal && allowed(r, prefs)); }
 
@@ -124,9 +156,9 @@ export function counts(items) {
     vegetal: Object.entries(items).reduce((n, [f, g]) => n + ((FOODS[f].aisle === 'Verdura' && !['patata', 'boniato'].includes(f)) || (FOODS[f].aisle === 'Fruta' && f !== 'limon') || ['frutosrojos', 'tomatetrit'].includes(f) ? g : 0), 0) };
 }
 
-export function weekCounts(week, target) {
+export function weekCounts(week, target, extras = []) {
   const total = { legumbre: 0, pescado: 0, carne: 0, huevos: 0, vegetal: 0 };
-  for (const day of week) for (const [meal, id] of Object.entries(day)) if (id) for (const [k, n] of Object.entries(counts(serve(RECIPES.find(r => r.id === id), meal, target).items))) total[k] += n;
+  for (const x of served(week, target, extras)) for (const [k, n] of Object.entries(counts(x.items))) total[k] += n;
   return { ...total, vegetal: Math.round(total.vegetal / week.length) };
 }
 
@@ -165,15 +197,12 @@ export function weekPlan(prefs, target, shift = 0) {
 }
 
 /** Media diaria de proteína de la semana. */
-export const weekProtein = (week, target) => Math.round(week.reduce((n, day) => n + Object.entries(day).reduce((m, [meal, id]) => m + (id ? serve(RECIPES.find(r => r.id === id), meal, target).protein : 0), 0), 0) / week.length);
+export const weekProtein = (week, target, extras = []) => Math.round([...served(week, target, extras), ...extras.map(extraNutrients)].reduce((n, x) => n + x.protein, 0) / week.length);
 
 const HOME = 'Quizá ya lo tienes en casa';
-export function shoppingList(week, target, people = 1) {
+export function shoppingList(week, target, people = 1, extras = []) {
   const total = {};
-  for (const day of week) for (const [meal, id] of Object.entries(day)) {
-    const r = RECIPES.find(x => x.id === id);
-    if (r) for (const [f, g] of Object.entries(serve(r, meal, target).items)) total[f] = (total[f] ?? 0) + g * people;
-  }
+  for (const x of served(week, target, extras)) for (const [f, g] of Object.entries(x.items)) total[f] = (total[f] ?? 0) + g * people;
   const aisles = {};
   for (const [f, g] of Object.entries(total)) (aisles[STAPLES.includes(f) ? HOME : FOODS[f].aisle] ??= []).push([f, g]);
   return Object.entries(aisles).sort((a, b) => (a[0] === HOME) - (b[0] === HOME) || a[0].localeCompare(b[0]));

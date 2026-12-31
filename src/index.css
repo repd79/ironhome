@@ -103,3 +103,11 @@ button.go { display: flex; justify-content: flex-start; gap: 12px; text-align: l
 .clock.work { background: radial-gradient(circle at 50% 20%, #ff5a1f55, transparent 70%); } .clock.work > b { color: var(--accent); } .clock.pause { background: radial-gradient(circle at 50% 20%, #1a96aa40, transparent 70%); } .clock.pause > b { color: #7fdcea; } .clock { padding-top: 2vh; }
 #root:not(:has(.page)) .toast { top: auto; bottom: calc(76px + env(safe-area-inset-bottom)); }
 .clock .viewer.small { height: 32dvh; min-height: 190px; } .clock { gap: 8px; } .clock > b { font-size: 96px; }
+.nums.pair { grid-template-columns: 1fr 1fr; gap: 10px; }
+.shot { display: grid; grid-template-columns: 112px 1fr; gap: 12px; align-items: start; } .shot > img, .shot > i { width: 112px; height: 112px; border-radius: 18px; object-fit: cover; display: grid; place-items: center; background: #2b170c; color: var(--accent); } .shot > i svg { width: 40px; height: 40px; }
+.pick { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border: 1px solid var(--line); border-radius: 16px; margin: 0 0 8px; cursor: pointer; } .pick input { position: absolute; width: 1px; height: 1px; opacity: 0; } .pick:focus-within { outline: 2px solid var(--accent); }
+img.badge { object-fit: cover; padding: 0; } .big { display: block; width: 140px; height: 140px; border-radius: 22px; object-fit: cover; margin: 0 auto 8px; }
+.buy.line { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.views .chips { overflow: visible; } .views .chips button[aria-pressed=true] { flex: none; padding: 0 16px; }
+.chips.icons button { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 52px; } .chips.icons svg { width: 24px; height: 24px; flex: none; } .chips.icons button[aria-pressed=false] svg + span { display: none; }
+.tabs button:not([aria-current]) span { display: none; } .tabs button:not([aria-current]) svg { width: 27px; height: 27px; }

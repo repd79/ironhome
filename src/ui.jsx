@@ -63,10 +63,11 @@ export const Go = ({ icon: Icon, note, danger, children, ...rest }) => (
   <button className={`wide go${danger ? ' danger' : ''}`} {...rest}><i><Icon /></i><span>{children}{note && <small>{note}</small>}</span><ChevronRight className="end" /></button>
 );
 
+/** Opciones [valor, texto, icono]. Con icono, el texto solo se ve en la elegida; el lector de pantalla lo dice siempre. */
 export const Chips = ({ options, value, onChange, label, wrap }) => (
-  <div className={wrap ? 'chips wrap' : 'chips'} role="group" aria-label={label}>
-    {options.map(([v, text]) => (
-      <button key={String(v)} aria-pressed={Array.isArray(value) ? value.includes(v) : value === v} onClick={() => onChange(v)}>{text}</button>
+  <div className={`chips${wrap ? ' wrap' : ''}${options.some(o => o[2]) ? ' icons' : ''}`} role="group" aria-label={label}>
+    {options.map(([v, text, Icon]) => (
+      <button key={String(v)} aria-pressed={Array.isArray(value) ? value.includes(v) : value === v} onClick={e => { const b = e.currentTarget; onChange(v); if (Icon) requestAnimationFrame(() => b.scrollIntoView({ inline: 'center', block: 'nearest' })); }} aria-label={Icon ? text : undefined} title={Icon ? text : undefined}>{Icon ? <><Icon /><span>{text}</span></> : text}</button>
     ))}
   </div>
 );

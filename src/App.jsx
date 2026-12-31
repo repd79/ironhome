@@ -40,6 +40,7 @@ export default function App() {
   const [history, setHistory] = useStored('history', []);
   const [favorites, setFavorites] = useStored('favorites', []);
   const [food, setFood] = useStored('food', null);
+  const [foods, setFoods] = useStored('foods', []); // productos propios
   const [notes, setNotes] = useStored('notes', {});
   // Lo que molesta hoy: las zonas caducan al acabar el día; el aviso médico, solo cuando la persona lo quita.
   const [body, setBody] = useStored('body', []); // peso corporal: [{ at, kg }], lo último primero
@@ -208,9 +209,9 @@ export default function App() {
             onStart={start} onResume={() => setScreen('entreno')} onSaveSession={() => finish(false)} onDiscard={discard} onSetup={setup} onHealth={() => setScreen('salud')} />}
           {tab === 'rutina' && <Routine plan={plan} setPlan={setPlan} exercises={exercises} profile={user} favorites={favorites} onInfo={setInfo} onSetup={() => setScreen('rehacer')} onShuffle={shuffle} canOne={i => { const n = generate({ exercises: base, ...user }).days.length; return n === plan.days.length && i < n; }} />}
           {tab === 'ejercicios' && <main><h1>Ejercicios</h1><ExerciseList exercises={exercises} owned={user.owned} favorites={favorites} onInfo={setInfo}><SectionList onOpen={setSection} /><h3>Todos</h3></ExerciseList></main>}
-          {tab === 'comida' && <Food food={food} setFood={setFood} profile={profile} onWeight={weight => { logWeight(weight); setProfile(p => (p ? { ...p, weight } : p)); }} />}
+          {tab === 'comida' && <Food food={food} setFood={setFood} foods={foods} setFoods={setFoods} profile={profile} onWeight={weight => { logWeight(weight); setProfile(p => (p ? { ...p, weight } : p)); }} />}
           {tab === 'progreso' && <Progress history={history} setHistory={setHistory} exercises={exercises} profile={user} body={body} onWeigh={weigh} onSaveDay={saveDay} />}
-          <nav className="tabs">{TABS.map(([id, name, Icon]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}><Icon />{name}</button>)}</nav>
+          <nav className="tabs">{TABS.map(([id, name, Icon]) => <button key={id} aria-current={tab === id ? 'page' : undefined} aria-label={name} onClick={() => setTab(id)}><Icon /><span>{name}</span></button>)}</nav>
           {screen === 'ajustes' && <Settings history={history} exercises={exercises} mass={user.weight} onClose={() => setScreen(null)} onSetup={setup} onGear={() => setScreen('lugares')} />}
           {screen === 'lugares' && <Gear profile={profile ?? DEFAULTS} setProfile={setProfile} onClose={() => setScreen('ajustes')} />}
           {screen === 'circuitos' && <Circuits exercises={exercises} profile={today} busy={Boolean(session)} onInfo={setInfo} onStart={start} onClock={w => { setWod(w); setScreen('crono'); }} onClose={() => setScreen(null)} />}

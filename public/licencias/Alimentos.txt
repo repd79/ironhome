@@ -1,0 +1,10 @@
+alimentos.json
+  Valores de platos y alimentos: U.S. Department of Agriculture, Agricultural Research Service.
+  FoodData Central, FNDDS 2021-2023. Dominio público (CC0). https://fdc.nal.usda.gov
+  Nueve platos españoles están calculados por nosotros sumando ingredientes.
+
+supermercado.json
+  Contiene información de Open Food Facts (https://world.openfoodfacts.org), disponible bajo la
+  Open Database License (ODbL) 1.0: https://opendatacommons.org/licenses/odbl/1-0/
+  El contenido, bajo la Database Contents License. Esta selección se ofrece también bajo ODbL 1.0.
+  Cambios: solo productos vendidos en España en Mercadona, Lidl y Aldi, con valores coherentes; nombres recortados.

@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
-import { BookOpen, CalendarDays, Coffee, Cookie, Moon, RefreshCw, ShoppingCart, Shuffle, SlidersHorizontal, Soup, Sparkles } from 'lucide-react';
+import { Apple, BookOpen, CalendarDays, RefreshCw, ShoppingCart, Plus, Shuffle, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react';
 import { Chips, NumInput, Page, Sheet, useUI } from '../ui.jsx';
+import Foods, { FoodIcon, MEAL_ICONS } from './Foods.jsx';
 import { PRODUCTS, SHOPS, SHOP_SOURCE } from '../lib/products.mjs';
-import { AVOID, DIETS, FOODS, GOALS, MEALS, RECIPES, allowed, amount, nutrients, nutritionBlock, options, packs, portion, serve, shoppingList, targets, weekCounts, weekPlan, weekProtein } from '../lib/nutrition.mjs';
+import { AVOID, DIETS, FOODS, GOALS, MEALS, RECIPES, allowed, amount, dayPlan, extraNutrients, monday, nutrients, nutritionBlock, options, packs, portion, serve, shoppingList, targets, weekCounts, weekPlan, weekProtein } from '../lib/nutrition.mjs';
 
-const MEAL_ICONS = { desayuno: Coffee, comida: Soup, tentempie: Cookie, cena: Moon };
 const MealIcon = ({ meal }) => { const Icon = MEAL_ICONS[meal]; return <i className="badge"><Icon /></i>; };
 const DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const recipe = id => RECIPES.find(r => r.id === id);
+const LONG = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 const today = () => (new Date().getDay() + 6) % 7;
 const EMPTY = { goal: 'mantener', sex: '', age: '', height: '', weight: '', activity: 1.4, endurance: 180, diet: 'todo', avoid: [], health: false };
 
@@ -63,15 +64,17 @@ function Recipe({ r, items, onClose, onSwap }) {
   );
 }
 
-export default function Food({ food, setFood, profile, onWeight }) {
+export default function Food({ food, setFood, foods, setFoods, profile, onWeight }) {
   const { undoable } = useUI();
   const [setup, setSetup] = useState(false);
   const [view, setView] = useState('dia');
   const [day, setDay] = useState(today());
   const [open, setOpen] = useState(null); // { id, items, meal }
   const [swap, setSwap] = useState(null);
+  const [adding, setAdding] = useState(null); // comida desde la que se añade
+  const [extra, setExtra] = useState(null);
 
-  const create = p => { if (food) { const before = food; undoable('Semana nueva', () => setFood(before)); } setFood({ profile: p, week: weekPlan(p, targets(p)), bought: [], people: food?.people ?? 1, shop: food?.shop ?? '', shift: 0 }); onWeight(p.weight); setSetup(false); };
+  const create = p => { if (food) { const before = food; undoable('Semana nueva', () => setFood(before)); } setFood({ profile: p, week: weekPlan(p, targets(p)), bought: [], people: food?.people ?? 1, shop: food?.shop ?? '', shift: 0, extras: food?.extras ?? [] }); onWeight(p.weight); setSetup(false); };
   const setupPage = setup && <Setup initial={food?.profile} known={profile} onDone={create} onClose={() => setSetup(false)} />;
   const recipes = prefs => (
     <div>{RECIPES.filter(r => allowed(r, prefs)).map(r => {
@@ -88,31 +91,40 @@ export default function Food({ food, setFood, profile, onWeight }) {
     <main>
       <h1>Comida</h1>
       <section className="card"><h2>Tu semana de comidas</h2><p>Recetas fáciles para tu objetivo, con lista de la compra de productos corrientes.</p><button className="primary" onClick={() => setSetup(true)}><Sparkles />Crear mi plan</button></section>
-      <h3>Recetas</h3>{recipes({})}{setupPage}{detail}
+      <Chips label="Vista" value={view === 'alimentos' ? view : 'recetas'} onChange={setView} options={[['recetas', 'Recetas', BookOpen], ['alimentos', 'Alimentos', Apple]]} />
+      {view === 'alimentos' ? <Foods mine={foods} setMine={setFoods} undoable={undoable} /> : recipes({})}{setupPage}{detail}
     </main>
   );
 
   const goal = targets(food.profile);
-  const meals = MEALS.map(([m, name]) => ({ m, name, r: recipe(food.week[day][m]) })).map(x => ({ ...x, s: x.r && serve(x.r, x.m, goal) }));
-  const sum = k => meals.reduce((n, x) => n + (x.s?.[k] ?? 0), 0);
-  const list = shoppingList(food.week, goal, food.people);
-  const protein = weekProtein(food.week, goal);
-  const c = weekCounts(food.week, goal);
+  const extras = (food.extras ?? []).filter(x => x.week === monday());
+  const plan = dayPlan(food.week[day], goal, extras.filter(x => x.day === day)), over = plan.total.kcal - goal.kcal;
+  const list = shoppingList(food.week, goal, food.people, extras);
+  const protein = weekProtein(food.week, goal, extras);
+  const c = weekCounts(food.week, goal, extras);
+  const bring = Object.values(extras.filter(x => ['mio', 'super'].includes(x.kind)).reduce((o, x) => ({ ...o, [x.ref]: { ...x, g: (o[x.ref]?.g ?? 0) + x.g } }), {}));
+  const add = x => { setFood({ ...food, extras: [...extras, { ...x, id: Date.now(), day, week: monday() }] }); setAdding(null); setView('dia'); undoable(`Añadido al ${LONG[day]}`, () => setFood(food)); };
+  const drop = x => { setFood({ ...food, extras: extras.filter(e => e.id !== x.id) }); setExtra(null); undoable('Quitado del plan', () => setFood(food)); };
+  const finder = meal => <Foods key={meal ?? 'todo'} mine={foods} setMine={setFoods} day={LONG[day]} meal={meal} onAdd={add} undoable={undoable} />;
   const another = () => { const before = food; const shift = food.shift + 1; undoable('Semana nueva', () => setFood(before)); setFood({ ...food, shift, bought: [], week: weekPlan(food.profile, goal, shift) }); };
 
   return (
     <main>
       <h1>Comida</h1>
-      <div className="views"><Chips label="Vista" value={view} onChange={setView} options={[['dia', <><CalendarDays />Semana</>], ['compra', <><ShoppingCart />Compra</>], ['recetas', <><BookOpen />Recetas</>]]} /></div>
+      <div className="views"><Chips label="Vista" value={view} onChange={setView} options={[['dia', 'Semana', CalendarDays], ['compra', 'Compra', ShoppingCart], ['recetas', 'Recetas', BookOpen], ['alimentos', 'Alimentos', Apple]]} /></div>
       {view === 'dia' && <>
         <div className="days">{DAYS.map((d, i) => <button key={d} aria-pressed={i === day} onClick={() => setDay(i)}>{d}</button>)}</div>
         <section className="card totals">
-          {[['kcal', 'kcal', ''], ['protein', 'Proteína', ' g'], ['carbs', 'Hidratos', ' g'], ['fat', 'Grasa', ' g']].map(([k, t, u]) => <div key={k}><b>{sum(k)}{u}</b><small>{t}</small><small>meta {goal[k]}{u}</small></div>)}
+          {[['kcal', 'kcal', ''], ['protein', 'Proteína', ' g'], ['carbs', 'Hidratos', ' g'], ['fat', 'Grasa', ' g']].map(([k, t, u]) => <div key={k}><b>{plan.total[k]}{u}</b><small>{t}</small><small>meta {goal[k]}{u}</small></div>)}
         </section>
         {protein < goal.protein * 0.85 && <p className="warn">{food.profile.avoid.length || food.profile.diet !== 'todo' ? 'Con lo que comes, la' : 'La'} semana se queda en unos {protein} g de proteína al día, y la meta son {goal.protein} g. {food.profile.avoid.length || food.profile.diet !== 'todo' ? 'Con tus filtros no tenemos recetas para llegar: un dietista-nutricionista puede ayudarte a completarla.' : 'Cambia alguna receta por otra con más proteína: al cambiarla, salen primero.'}</p>}
-        {meals.map(({ m, name, r, s }) => r ? (
-          <button className="item" key={m} onClick={() => setOpen({ id: r.id, items: s.items, meal: m })}><MealIcon meal={m} /><span><small className="hot">{name}</small><b>{r.name}</b><small>{r.min} min · {s.kcal} kcal · {s.protein} g proteína</small></span></button>
-        ) : <p className="muted" key={m}>{name}: ninguna receta cumple tus filtros.</p>)}
+        {plan.meals.map(({ meal: m, name, r, s, extras: more, swapped }) => <React.Fragment key={m}>
+          {s ? <button className="item" onClick={() => setOpen({ id: r.id, items: s.items, meal: m })}><MealIcon meal={m} /><span><small className="hot">{name}</small><b>{r.name}</b><small>{r.min} min · {s.kcal} kcal · {s.protein} g proteína</small></span></button>
+            : !swapped && <p className="muted">{name}: ninguna receta cumple tus filtros.</p>}
+          {more.map(x => <button className="item" key={x.id} onClick={() => setExtra(x)}><FoodIcon kind={x.kind} photo={foods.find(f => f.id === x.ref)?.photo} /><span><small className="hot">{name} · lo has añadido tú</small><b>{x.name}</b><small>{x.g} g · {extraNutrients(x).kcal} kcal · {extraNutrients(x).protein} g proteína</small></span></button>)}
+        </React.Fragment>)}
+        <button className="wide" onClick={() => setAdding('comida')}><Plus />Añadir algo que comes tú</button>
+        {plan.scale !== 1 && <p className="muted">{over > goal.kcal * 0.1 ? `Este día queda unas ${over} kcal por encima de tu meta. No pasa nada por un día: no te saltes comidas para compensar.` : over < -goal.kcal * 0.1 ? `Este día queda unas ${-over} kcal por debajo de tu meta. Puedes añadir algo más.` : 'Las recetas de este día se han ajustado a lo que has añadido.'}</p>}
         <section className="card"><h2>Tu semana y la guía oficial</h2>
           {[['Legumbre', c.legumbre, 'al menos 4', c.legumbre >= 4], ['Pescado', c.pescado, 'al menos 3', c.pescado >= 3 || ['vegetariana', 'vegana'].includes(food.profile.diet) || food.profile.avoid.includes('pescado')], ['Carne', c.carne, 'como mucho 3', c.carne <= 3], ['Huevos', c.huevos, 'como mucho 4', c.huevos <= 4], ['Fruta y verdura al día', `${c.vegetal} g`, 'al menos 400 g', c.vegetal >= 400]].map(([t, n, rule, ok]) => <div className="rule" key={t}><span>{t}</span><b>{n}</b><small className={ok ? '' : 'need'}>{rule}</small></div>)}
           <p className="muted">Según la AESAN (España) y la OMS.</p>
@@ -131,9 +143,17 @@ export default function Food({ food, setFood, profile, onWeight }) {
             <label className={`check buy${got ? ' got' : ''}`} key={f}><input type="checkbox" checked={got} onChange={() => setFood({ ...food, had: { ...food.had, [f]: g }, bought: got ? food.bought.filter(x => x !== f) : [...food.bought.filter(x => x !== f), f] })} /><span>{FOODS[f].name}{(k => k && <small>Usas {amount(f, g)}{k.size && ` · ${k.text.split(' ')[1]} ${k.size}`}</small>)(packs(f, g))}{PRODUCTS[f]?.[food.shop] && <small>{PRODUCTS[f][food.shop]}</small>}{some && !got && <small className="need">Ya tienes {amount(f, had)}; te faltan {amount(f, g - had)}</small>}</span><b>{packs(f, g)?.text ?? amount(f, g)}</b></label>
           ); })}</section>
         ))}
+        {bring.length > 0 && <section><h3>Lo que has añadido tú</h3>{bring.map(x => <p className="buy line" key={x.ref}><FoodIcon kind={x.kind} photo={foods.find(f => f.id === x.ref)?.photo} /><span>{x.name}</span><b>{x.g} g</b></p>)}</section>}
         {food.shop && <p className="muted">{food.shop === 'lidl' ? 'De Lidl hemos podido confirmar pocos productos. ' : ''}Vistos en diciembre de 2026 en: <a href={SHOP_SOURCE[food.shop][1]} target="_blank" rel="noreferrer">{SHOP_SOURCE[food.shop][0]}</a>. Pueden cambiar o no estar en tu tienda. La app no muestra precios ni tiene relación con el súper. Mira siempre la etiqueta, sobre todo si tienes alergia.</p>}
       </>}
       {view === 'recetas' && recipes(food.profile)}
+      {view === 'alimentos' && finder()}
+      {adding && <Page title="Añadir al plan" onClose={() => setAdding(null)}><main>{finder(adding)}</main></Page>}
+      {extra && <Sheet title={extra.name} onClose={() => setExtra(null)}>
+        <p>{extra.g} g · {(n => `${n.kcal} kcal · ${n.protein} g proteína · ${n.carbs} g hidratos · ${n.fat} g grasa`)(extraNutrients(extra))}</p>
+        <button className="danger" onClick={() => drop(extra)}><Trash2 />Quitar del plan</button>
+        <button onClick={() => setExtra(null)}>Cerrar</button>
+      </Sheet>}
       {setupPage}{detail}
       {swap && (
         <Sheet title="Cambiar por" onClose={() => setSwap(null)}>

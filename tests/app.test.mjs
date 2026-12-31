@@ -397,3 +397,43 @@ test('con cualquier dieta y una alergia hay receta para cada comida', () => {
   for (const [m] of MEALS) assert.ok(options(m, { diet: 'vegana', avoid: ['gluten', 'soja'] }).length > 1, m);
   assert.deepEqual([packs('garbanzo', 850).text, packs('huevo', 220).text, packs('pollo', 300)], ['3 botes', '1 docena', null]);
 });
+
+test('lo añadido entra en el plan, ajusta el día y sale de la compra', async () => {
+  const { dayPlan, monday, productError, productDoubt, shoppingList, targets, weekPlan, weekProtein } = await import('../src/lib/nutrition.mjs');
+  const p = { sex: 'hombre', age: 40, height: 175, weight: 75, activity: 1.6, goal: 'mantener', diet: 'todo', avoid: [] };
+  const goal = targets(p), week = weekPlan(p, goal), pasta = { per: [106, 3.7, 19.9, 1.2], g: 300, meal: 'comida', day: 0 };
+  const plain = dayPlan(week[0], goal), instead = dayPlan(week[0], goal, [{ ...pasta, instead: true }]), also = dayPlan(week[0], goal, [{ ...pasta, instead: false }]);
+  assert.equal(plain.scale, 1);
+  assert.equal(instead.meals.find(m => m.meal === 'comida').s, null);
+  assert.ok(instead.scale > 1 && also.scale < 1 && also.scale >= 0.75);
+  assert.ok(Math.abs(instead.total.kcal - goal.kcal) < goal.kcal * 0.12);
+  assert.ok(Math.abs(also.total.kcal - goal.kcal) < goal.kcal * 0.12);
+  assert.equal(dayPlan(week[0], goal, [{ ...pasta, g: 3000, instead: false }]).scale, 0.75);
+  assert.notDeepEqual(shoppingList(week, goal, 1, [{ ...pasta, instead: true }]), shoppingList(week, goal));
+  assert.ok(weekProtein(week, goal, [{ ...pasta, g: 1000, per: [100, 25, 0, 0], instead: false }]) > weekProtein(week, goal));
+  assert.equal(monday(new Date(2026, 11, 31)), monday(new Date(2027, 0, 3)));
+  assert.notEqual(monday(new Date(2027, 0, 3)), monday(new Date(2027, 0, 4)));
+  assert.equal(productError({ name: 'x', per: [100, 5, 10, 4] }), null);
+  assert.ok(productError({ name: 'x', per: [1500, 5, 10, 4] }));
+  assert.ok(productError({ name: 'x', per: [100, '', 10, 4] }));
+  assert.ok(productDoubt([400, 5, 10, 4]) && !productDoubt([96, 5, 10, 4]));
+});
+
+test('los alimentos tienen valores posibles y nombres únicos', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const read = async f => JSON.parse(await readFile(new URL(`../public/${f}.json`, import.meta.url)));
+  const a = await read('alimentos'), b = await read('supermercado');
+  assert.ok(a.length > 180 && b.length > 1000);
+  for (const per of [...a.map(x => x[4]), ...b.map(x => x[3])]) assert.ok(per.length === 4 && per.every(v => v >= 0) && per[0] <= 900 && per[1] + per[2] + per[3] <= 102, String(per));
+  assert.equal(new Set(a.map(x => x[1])).size, a.length);
+  assert.equal(new Set(b.map(x => x[0] + x[1])).size, b.length);
+});
+
+test('la etiqueta leída con la cámara da los valores por 100 g', async () => {
+  const { readLabel } = await import('../src/lib/label.mjs');
+  const cases = JSON.parse(fs.readFileSync(new URL('./etiquetas.json', import.meta.url)));
+  assert.ok(cases.length >= 5);
+  for (const { name, per, words } of cases) { const r = readLabel(words); assert.deepEqual(r.per, per, name); assert.ok(r.fits && r.sure, name); }
+  assert.equal(readLabel([]), null);
+  assert.equal(readLabel([['Hola', 0, 0, 50, 0, 20], ['mundo', 60, 0, 120, 0, 20]]).found, 0);
+});

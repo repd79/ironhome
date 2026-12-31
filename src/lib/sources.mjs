@@ -53,6 +53,8 @@ export const GUIDES = [
     ['Mifflin-St Jeor: gasto en reposo (1990)', 'https://pubmed.ncbi.nlm.nih.gov/2305711/', 'resumen'],
     ['ACSM y otros: nutrición y rendimiento (2016)', 'https://pubmed.ncbi.nlm.nih.gov/26891166/', 'resumen'],
     ['NHS: consejos para perder peso', 'https://www.nhs.uk/live-well/healthy-weight/managing-your-weight/tips-to-help-you-lose-weight/', 'entera'],
+    ['USDA: composición de alimentos y platos, FNDDS 2021-2023', 'https://fdc.nal.usda.gov/', 'partes'],
+    ['Open Food Facts: productos de súper, licencia ODbL', 'https://world.openfoodfacts.org', 'partes'],
     ['NHS: dieta vegana (2026)', 'https://www.nhs.uk/live-well/eat-well/how-to-eat-a-balanced-diet/the-vegan-diet/', 'entera'],
   ] },
   { title: 'Carga en las articulaciones', who: 'Es una estimación para comparar ejercicios, no una prueba médica. Con dolor, consulta a un médico o fisioterapeuta.', follow: [
