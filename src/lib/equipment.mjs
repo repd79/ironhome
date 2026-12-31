@@ -1,6 +1,6 @@
 export const EQUIPMENT = {
   Dumbbell: 'Mancuernas', Barbell: 'Barra', 'Weight Plate': 'Discos', Kettlebell: 'Pesa rusa', Bench: 'Banco',
-  'Squat Rack': 'Soportes', 'Pull-up Bar': 'Barra de dominadas', 'Dip Bars': 'Paralelas', Band: 'Gomas',
+  'Squat Rack': 'Soportes', 'Pull-up Bar': 'Barra de dominadas', 'Dip Bars': 'Paralelas', Band: 'Bandas elásticas',
   'Suspension Straps': 'TRX', 'Cable Machine': 'Poleas', Machine: 'Máquinas', Box: 'Cajón', Chair: 'Silla', Wall: 'Pared',
   Towel: 'Toalla', Bicycle: 'Bicicleta', Landmine: 'Ancla de barra', Pole: 'Pica', 'Stability Ball': 'Pelota suiza',
   Slider: 'Deslizadores', Backpack: 'Mochila', 'Medicine Ball': 'Balón medicinal', Sled: 'Trineo',

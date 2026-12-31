@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { BrickWall, Disc3 } from 'lucide-react';
 import { NumInput, Page, Sheet, useUI } from '../ui.jsx';
 import { EQUIPMENT, imageOf } from '../lib/equipment.mjs';
 import { GEAR, SIZES, parseWeights, weightsFor } from '../lib/plates.mjs';
@@ -9,7 +10,7 @@ export const EquipGrid = ({ owned, onChange }) => (
   <div className="equip">
     {Object.entries(EQUIPMENT).map(([k, name]) => (
       <button key={k} aria-pressed={owned.includes(k)} onClick={() => onChange(owned.includes(k) ? owned.filter(x => x !== k) : [...owned, k])}>
-        {imageOf(k) ? <img src={`./equipo/${imageOf(k)}-on.webp`} alt="" /> : <i className="noimg" />}
+        {imageOf(k) ? <img src={`./equipo/${imageOf(k)}-on.webp`} alt="" /> : <i className="noimg">{k === 'Wall' ? <BrickWall /> : <Disc3 />}</i>}
         <span>{name}</span>
       </button>
     ))}
@@ -44,7 +45,7 @@ export default function Gear({ profile, setProfile, onClose }) {
         <label className="field">Pesos que tienes, separados por espacios
           <input inputMode="text" placeholder="4 6 8 10 12,5" value={text ?? gear.dumbbells.map(num).join(' ')} onChange={e => { setText(e.target.value); setGear({ dumbbells: parseWeights(e.target.value) }); }} onBlur={() => setText(null)} /></label>
         {gear.dumbbells.length > 0 && <p className="muted">Tienes: {gear.dumbbells.map(num).join(' · ')} kg</p>}
-        <label className="check"><input type="checkbox" checked={gear.loadable} onChange={e => setGear({ loadable: e.target.checked })} />Tengo una pareja que se carga con esos discos</label>
+        <label className="check"><input type="checkbox" checked={gear.loadable} onChange={e => setGear({ loadable: e.target.checked })} />Tengo mancuernas a las que les pongo discos</label>
         {gear.loadable && <label className="field">Peso de cada mancuerna vacía, en kg<NumInput value={gear.handle} min={0} max={10} onChange={handle => setGear({ handle })} /></label>}
         </>}
         {(has('Barbell') || has('Weight Plate') || (has('Dumbbell') && gear.loadable)) && <>

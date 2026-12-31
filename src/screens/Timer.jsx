@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Flag, Pause, Play, Plus, RotateCcw, Save, Square } from 'lucide-react';
 import { Chips, Page, Sheet } from '../ui.jsx';
+import { Viewer } from '../viewer.jsx';
 import { HELP, MODES, clock, clockRecord, mmss } from '../lib/timer.mjs';
 import { beep } from '../lib/beep.js';
 
 export default function Timer({ wod, exercises, onSave, onClose }) {
   const [mode, setMode] = useState(wod?.mode ?? 'amrap');
   const [minutes, setMinutes] = useState(wod?.minutes ?? 10);
-  const [start, setStart] = useState(null);
+  const [start, setStart] = useState(wod ? Date.now() : null);
   const [paused, setPaused] = useState(null);
   const [rounds, setRounds] = useState(0);
   const [result, setResult] = useState('');
@@ -34,8 +35,10 @@ export default function Timer({ wod, exercises, onSave, onClose }) {
   const leave = () => { if (start === null || (result && !wod)) onClose(); else { if (!result) pause(); setLeaving(true); } };
   const reset = () => { setStart(null); setPaused(null); setRounds(0); setResult(''); };
 
+  const turn = wod && mode === 'hiit' ? wod.items[(Math.max(c.round, 1) - 1 + (c.on || !c.round ? 0 : 1)) % wod.items.length].key : null;
+
   return (
-    <Page title="Cronómetro" onClose={leave}>
+    <Page title={wod?.name ?? 'Cronómetro'} onClose={leave}>
       <main>
         {start === null ? <>
           {wod ? <>
@@ -49,11 +52,12 @@ export default function Timer({ wod, exercises, onSave, onClose }) {
           <button className="primary" onClick={() => { setNow(Date.now()); setStart(Date.now()); }}><Play />Empezar</button>
           <p className="muted">Como mucho 3 días intensos por semana y no seguidos. Si empiezas o vuelves, dos semanas sin ir contra el reloj y no más de 50 repeticiones de un mismo movimiento.</p>
           <p className="warn">Orina muy oscura, hinchazón o un dolor muscular desproporcionado son una urgencia: llama al 112.</p>
-        </> : <div className="clock">
+        </> : <div className={`clock ${result ? '' : mode === 'hiit' && c.on ? 'work' : 'pause'}`}>
           <p>{result || c.phase}</p>
           <b>{mmss(result && mode === 'fortime' ? Math.max(0, Math.floor(elapsed - 10)) : c.show)}</b>
           {wod && !result && (mode === 'hiit' ? <h2>{c.on ? '' : 'Ahora viene: '}{exercises[wod.items[(Math.max(c.round, 1) - 1 + (c.on || !c.round ? 0 : 1)) % wod.items.length].key].name}</h2>
             : <ol className="muted">{wod.items.map(x => <li key={x.key}>{x.reps[0]}{x.unit === 's' ? ' s' : ''} {exercises[x.key].name}</li>)}</ol>)}
+          {turn && !result && <Viewer exercise={turn} className="viewer small" scrolls />}
           {(mode === 'amrap' || mode === 'fortime') && <button className="wide" disabled={Boolean(result) && !wod} onClick={() => setRounds(rounds + 1)}><Plus />Rondas: {rounds} · sumar una</button>}
           {!result && <div className="row">
             <button onClick={paused === null ? pause : resume}>{paused === null ? <><Pause />Pausa</> : <><Play />Seguir</>}</button>

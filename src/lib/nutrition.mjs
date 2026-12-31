@@ -3,6 +3,7 @@ const F = (name, per, aisle, tags = [], unit) => ({ name, per, aisle, tags, unit
 export const FOODS = {
   avena: F('Copos de avena', [372, 13.5, 59, 7], 'Despensa', ['gluten']), arroz: F('Arroz', [354, 7, 78, 0.8], 'Despensa'), pasta: F('Pasta', [355, 12, 71, 1.5], 'Despensa', ['gluten']),
   pan: F('Pan integral', [247, 10, 42, 3.5], 'Panadería', ['gluten']), tortitas: F('Tortillas de trigo', [310, 8, 51, 7], 'Panadería', ['gluten']), cuscus: F('Cuscús', [360, 12, 72, 1.5], 'Despensa', ['gluten']),
+  quinoa: F('Quinoa', [368, 14, 57, 6], 'Despensa'), harinagarb: F('Harina de garbanzo', [345, 22, 47, 6.7], 'Despensa'), pansg: F('Pan sin gluten', [245, 4, 46, 5], 'Panadería'), guisante: F('Guisantes congelados', [77, 5.2, 9, 0.4], 'Congelados'), protguis: F('Proteína de guisante en polvo', [380, 80, 4, 6], 'Despensa'),
   patata: F('Patatas', [77, 2, 17, 0.1], 'Verdura'), boniato: F('Boniato', [86, 1.6, 20, 0.1], 'Verdura'),
   garbanzo: F('Garbanzos cocidos (bote)', [125, 7, 17, 2.5], 'Despensa'), lenteja: F('Lentejas cocidas (bote)', [95, 7, 14, 0.5], 'Despensa'), alubia: F('Alubias cocidas (bote)', [95, 6.5, 14, 0.5], 'Despensa'),
   pollo: F('Pechuga de pollo', [110, 23, 0, 1.8], 'Carne', ['carne']), pavo: F('Pechuga de pavo', [107, 23.5, 0, 1.2], 'Carne', ['carne']), ternera: F('Ternera picada magra', [150, 21, 0, 7], 'Carne', ['carne']), lomo: F('Lomo de cerdo', [143, 21.5, 0, 6], 'Carne', ['carne']),
@@ -45,6 +46,16 @@ export const RECIPES = [
   M('n10', 'cena', 'Patata rellena de queso fresco y espinacas', 20, { patata: 300, queso: 100, skyr: 150, espinaca: 150, aceite: 3 }, ['Pincha la patata y cuécela en el microondas 8 minutos.', 'Saltea las espinacas y mézclalas con los quesos.', 'Rellena la patata.']),
   M('c10', 'comida', 'Ensalada de lentejas y tofu', 15, { lenteja: 250, tofu: 180, tomate: 150, pimiento: 80, aceite: 6 }, ['Dora el tofu en dados.', 'Mezcla con las lentejas escurridas y la verdura, y aliña.']),
   M('d8', 'desayuno', 'Tostadas de tofu y tomate', 10, { pan: 80, tofu: 130, tomate: 100, aceite: 3 }, ['Dora el tofu en láminas.', 'Ponlo sobre el pan tostado con el tomate.']),
+  M('d9', 'desayuno', 'Tortilla de harina de garbanzo con tomate', 12, { harinagarb: 70, tomate: 150, espinaca: 50, aceite: 6 }, ['Bate la harina con 150 ml de agua y una pizca de sal. Deja reposar 5 minutos.', 'Cuaja la masa en la sartén, 4 minutos por lado, y ponle la verdura salteada.']),
+  M('d10', 'desayuno', 'Batido de guisante, plátano y cacahuete', 5, { protguis: 30, platano: 120, cacahuete: 20, frutosrojos: 100 }, ['Tritura todo con 250 ml de agua fría.']),
+  M('d11', 'desayuno', 'Tostadas sin gluten con guisantes y tomate', 10, { pansg: 80, guisante: 150, tomate: 100, aceite: 5 }, ['Cuece los guisantes 4 minutos y aplástalos con el aceite.', 'Ponlos sobre el pan tostado con el tomate.']),
+  M('c11', 'comida', 'Quinoa con garbanzos y verduras', 25, { quinoa: 70, garbanzo: 200, pimiento: 100, calabacin: 150, aceite: 8 }, ['Lava la quinoa y cuécela 15 minutos.', 'Saltea la verdura, añade los garbanzos escurridos y mezcla.']),
+  M('c12', 'comida', 'Lentejas con tomate, espinacas y arroz', 20, { lenteja: 300, arroz: 50, tomatetrit: 150, espinaca: 100, aceite: 8 }, ['Cuece el arroz.', 'Calienta el tomate con las espinacas 6 minutos, añade las lentejas escurridas y sirve con el arroz.']),
+  M('n11', 'cena', 'Crema de guisantes con quinoa', 25, { guisante: 350, patata: 100, quinoa: 40, aceite: 8 }, ['Cuece los guisantes y la patata 15 minutos y tritura.', 'Cuece la quinoa aparte y ponla encima.']),
+  M('n12', 'cena', 'Tortilla de garbanzo con champiñones', 15, { harinagarb: 80, champi: 200, espinaca: 80, aceite: 8 }, ['Bate la harina con 170 ml de agua y deja reposar 5 minutos.', 'Saltea la verdura, añade la masa y cuaja por los dos lados.']),
+  M('n13', 'cena', 'Ensalada de alubias, guisantes y aguacate', 10, { alubia: 250, guisante: 150, tomate: 150, aguacate: 50 }, ['Cuece los guisantes 4 minutos y enfríalos.', 'Mezcla todo con las alubias escurridas y aliña.']),
+  M('t7', 'tentempie', 'Batido de guisante y plátano', 3, { protguis: 25, platano: 120 }, ['Tritura con 250 ml de agua fría.']),
+  M('t8', 'tentempie', 'Garbanzos tostados con fruta', 10, { garbanzo: 100, aceite: 3, manzana: 180 }, ['Seca los garbanzos y dóralos en la sartén.', 'Sírvelos con la fruta aparte.']),
   M('t1', 'tentempie', 'Yogur griego con fruta', 3, { yogur: 125, manzana: 180 }, ['Corta la fruta y mezcla.']),
   M('t2', 'tentempie', 'Queso batido con plátano', 3, { skyr: 250, platano: 120 }, ['Corta el plátano y mezcla.']),
   M('t3', 'tentempie', 'Tostada con hummus', 5, { pan: 50, hummus: 40, tomate: 60 }, ['Tuesta el pan, unta y añade el tomate.']),
@@ -109,7 +120,7 @@ export function options(meal, prefs) { return RECIPES.filter(r => r.meal === mea
 /** Raciones de los grupos que limita o recomienda la AESAN, y gramos de fruta y verdura. */
 export function counts(items) {
   const has = f => (f in items ? 1 : 0), any = list => Math.max(0, ...list.map(has));
-  return { legumbre: any(['garbanzo', 'lenteja', 'alubia']), pescado: any(['salmon', 'merluza', 'atun', 'gambas']), carne: any(['pollo', 'pavo', 'ternera', 'lomo']), huevos: Math.round((items.huevo ?? 0) / 55),
+  return { legumbre: any(['garbanzo', 'lenteja', 'alubia', 'harinagarb']), pescado: any(['salmon', 'merluza', 'atun', 'gambas']), carne: any(['pollo', 'pavo', 'ternera', 'lomo']), huevos: Math.round((items.huevo ?? 0) / 55),
     vegetal: Object.entries(items).reduce((n, [f, g]) => n + ((FOODS[f].aisle === 'Verdura' && !['patata', 'boniato'].includes(f)) || (FOODS[f].aisle === 'Fruta' && f !== 'limon') || ['frutosrojos', 'tomatetrit'].includes(f) ? g : 0), 0) };
 }
 
@@ -119,9 +130,22 @@ export function weekCounts(week, target) {
   return { ...total, vegetal: Math.round(total.vegetal / week.length) };
 }
 
+/** Lo que se suele tener ya en casa. */
+export const STAPLES = ['aceite', 'miel', 'nueces', 'cacahuete', 'limon'];
+// Tamaños corrientes, en gramos. Orientativos: cambian según la marca.
+const PACK = { avena: [500, 'paquete'], arroz: [1000, 'paquete'], pasta: [500, 'paquete'], pan: [450, 'paquete'], pansg: [300, 'paquete'], tortitas: [320, 'paquete'], cuscus: [500, 'paquete'], quinoa: [500, 'paquete'], harinagarb: [500, 'paquete'], protguis: [500, 'bote'],
+  garbanzo: [400, 'bote'], lenteja: [400, 'bote'], alubia: [400, 'bote'], atun: [56, 'lata'], huevo: [660, 'docena'], claras: [500, 'botella'], yogur: [125, 'yogur', 'yogures'], yogsoja: [125, 'yogur', 'yogures'], skyr: [500, 'tarrina'], leche: [1000, 'litro'], soja: [1000, 'litro'], tofu: [250, 'bloque'],
+  tomatetrit: [400, 'bote'], frutosrojos: [300, 'bolsa'], espinaca: [300, 'bolsa'], ensalada: [150, 'bolsa'], guisante: [400, 'bolsa'], hummus: [200, 'tarrina'], texturizada: [250, 'paquete'], nueces: [150, 'bolsa'], cacahuete: [300, 'bote'] };
+/** Cuántos envases comprar, o null si se vende a peso. */
+export function packs(food, g) {
+  if (!PACK[food]) return null;
+  const [size, one, many = `${one}s`] = PACK[food], n = Math.max(1, Math.ceil(g / size - 0.05));
+  return { n, text: `${n} ${n === 1 ? one : many}`, size: one === 'docena' || one === 'litro' ? '' : `de unos ${size} g` };
+}
+
 /** Semana de 7 días: reparte recetas sin repetir de más y prefiere las que se acercan a la proteína. */
 export function weekPlan(prefs, target, shift = 0) {
-  const density = target.protein / target.kcal, used = {}, week = {};
+  const density = target.protein / target.kcal, used = {}, week = {}, basket = new Set(STAPLES);
   return Array.from({ length: 7 }, (_, d) => Object.fromEntries(MEALS.map(([meal]) => {
     const list = options(meal, prefs);
     if (!list.length) return [meal, null];
@@ -130,10 +154,11 @@ export function weekPlan(prefs, target, shift = 0) {
       const c = counts(serve(r, meal, target).items);
       const over = (week.carne ?? 0) + c.carne > 3 || (week.huevos ?? 0) + c.huevos > 4;
       const wanted = (c.legumbre && (week.legumbre ?? 0) < 4) || (c.pescado && (week.pescado ?? 0) < 3);
-      return (over && (c.carne || c.huevos) ? 12 : 0) - (wanted ? 2.5 : 0) + (used[r.id] ?? 0) * 2 + Math.max(0, density - n.protein / n.kcal) * 40 + ((i + d + shift) % list.length) * 0.3;
+      return (over && (c.carne || c.huevos) ? 12 : 0) - (wanted ? 2.5 : 0) + (used[r.id] ?? 0) * 2 + Math.max(0, density - n.protein / n.kcal) * 40 + ((i + d + shift) % list.length) * 0.3 + Object.keys(r.items).filter(f => !basket.has(f)).length * 0.8;
     };
     const best = list.map((r, i) => [score(r, i), r]).sort((a, b) => a[0] - b[0])[0][1];
     used[best.id] = (used[best.id] ?? 0) + 1;
+    for (const f of Object.keys(best.items)) basket.add(f);
     for (const [k, n] of Object.entries(counts(serve(best, meal, target).items))) week[k] = (week[k] ?? 0) + n;
     return [meal, best.id];
   })));
@@ -142,6 +167,7 @@ export function weekPlan(prefs, target, shift = 0) {
 /** Media diaria de proteína de la semana. */
 export const weekProtein = (week, target) => Math.round(week.reduce((n, day) => n + Object.entries(day).reduce((m, [meal, id]) => m + (id ? serve(RECIPES.find(r => r.id === id), meal, target).protein : 0), 0), 0) / week.length);
 
+const HOME = 'Quizá ya lo tienes en casa';
 export function shoppingList(week, target, people = 1) {
   const total = {};
   for (const day of week) for (const [meal, id] of Object.entries(day)) {
@@ -149,8 +175,8 @@ export function shoppingList(week, target, people = 1) {
     if (r) for (const [f, g] of Object.entries(serve(r, meal, target).items)) total[f] = (total[f] ?? 0) + g * people;
   }
   const aisles = {};
-  for (const [f, g] of Object.entries(total)) (aisles[FOODS[f].aisle] ??= []).push([f, g]);
-  return Object.entries(aisles).sort((a, b) => a[0].localeCompare(b[0]));
+  for (const [f, g] of Object.entries(total)) (aisles[STAPLES.includes(f) ? HOME : FOODS[f].aisle] ??= []).push([f, g]);
+  return Object.entries(aisles).sort((a, b) => (a[0] === HOME) - (b[0] === HOME) || a[0].localeCompare(b[0]));
 }
 
 export function amount(food, g) {

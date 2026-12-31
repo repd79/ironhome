@@ -4,10 +4,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 
 <style>
-:root{color-scheme:dark;--fondo:#051820;--panel:#0b2a34;--linea:#23505d;--tinta:#eef6f7;--suave:#a9c4ca;--naranja:#f0954f;--c:#f0954f}
+:root{color-scheme:dark;--fondo:#060506;--panel:#141214;--linea:#2e2a2c;--tinta:#fff;--suave:#aba4a6;--naranja:#ff7a1a;--c:#ff7a1a}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--fondo);color:var(--tinta);font:400 16px/1.4 Fredoka,Nunito,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;font-variant-numeric:tabular-nums}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:400 16px/1.4 'Mona Sans',system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;font-variant-numeric:tabular-nums}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:grab;outline-offset:-4px}
 #enc{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 header{position:fixed;inset:0 0 auto;padding:12px 16px 0;pointer-events:none}
@@ -17,12 +17,12 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-he
 :focus-visible{outline:3px solid #9fe3f0;outline-offset:2px}
 .sel{display:flex;gap:2px;background:var(--panel);border-radius:24px;padding:3px;max-width:520px}
 .sel button{flex:1 1 auto;border-radius:21px;padding:0 9px;font-size:14px;font-weight:500;white-space:nowrap;min-height:42px}
-.sel [aria-pressed=true]{background:var(--tinta);color:#0b2a34}
+.sel [aria-pressed=true]{background:var(--tinta);color:#060506}
 #vistas{position:fixed;left:12px;display:flex;flex-direction:column;gap:2px}
-#vistas{gap:6px!important}#vistas button{font-size:14px;color:var(--tinta);padding:0 12px;border-radius:22px;background:#0b2a34b8}
-#marcas button{position:fixed;left:0;top:0;width:116px;min-height:44px;padding:4px 10px;border-radius:14px;background:#0b2a34d9;text-align:left;line-height:1.12;font-size:14px;color:var(--suave);will-change:transform}
+#vistas{gap:6px!important}#vistas button{font-size:14px;color:var(--tinta);padding:0 12px;border-radius:22px;background:#141214cc}
+#marcas button{position:fixed;left:0;top:0;width:116px;min-height:44px;padding:4px 10px;border-radius:14px;background:#141214e6;text-align:left;line-height:1.12;font-size:14px;color:var(--suave);will-change:transform}
 #marcas b{display:block;font-weight:600;font-size:15px;color:var(--tinta);white-space:nowrap}
-#marcas [aria-pressed=true]{background:var(--tinta);color:#33525b}#marcas [aria-pressed=true] b{color:#0b2a34}
+#marcas [aria-pressed=true]{background:var(--tinta);color:#5a5355}#marcas [aria-pressed=true] b{color:#060506}
 main{position:fixed;inset:auto 0 0;padding:10px 16px max(10px,env(safe-area-inset-bottom,0px));background:var(--panel);border-radius:22px 22px 0 0;display:grid;gap:8px}
 #dato{display:grid;grid-template-columns:1fr auto;gap:0 12px;align-items:end}
 #dato h2{font-size:17px;font-weight:600;margin:0;line-height:1.2}
@@ -38,23 +38,25 @@ main{position:fixed;inset:auto 0 0;padding:10px 16px max(10px,env(safe-area-inse
 label{display:block;font-size:14px;color:var(--suave);line-height:1.1}label output{color:var(--tinta);font-weight:600;font-size:16px;float:right}
 input[type=range]{width:100%;height:34px;margin:0;accent-color:var(--naranja);font-size:16px;display:block}
 #mas{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#mas button{border-radius:22px;background:#143c48;font-weight:500;font-size:15px}
+#mas button{border-radius:22px;background:#2a2628;font-weight:500;font-size:15px}
 dialog{background:var(--panel);color:var(--tinta);border:0;border-radius:22px;padding:20px 18px;width:min(560px,calc(100% - 20px));max-height:90dvh;overflow:auto;overscroll-behavior:contain}
-dialog::backdrop{background:#020c10cc}
+dialog::backdrop{background:#000c}
 dialog h2:focus{outline:none}dialog h2{font-size:22px;line-height:1.15;font-weight:600;margin:0 0 10px;text-wrap:balance}dialog h3{font-size:17px;font-weight:600;margin:18px 0 4px}
 dialog p,dialog li{margin:0 0 8px}dialog ul{padding-left:20px;margin:0}
-dialog .sel{background:#143c48;overflow-x:auto;scrollbar-width:none}
+dialog .sel{background:#2a2628;overflow-x:auto;scrollbar-width:none}
 #barras{margin:16px 0 4px;display:grid;gap:14px}
 #barras div{display:grid;grid-template-columns:1fr auto;gap:3px 10px;line-height:1.2}
 #barras span{font-weight:600;white-space:nowrap}
-#barras i{grid-column:1/-1;height:16px;border-radius:8px;background:#143c48;position:relative;overflow:hidden}
+#barras i{grid-column:1/-1;height:16px;border-radius:8px;background:#2a2628;position:relative;overflow:hidden}
 #barras i::after{content:"";position:absolute;inset:0 auto 0 var(--a);width:var(--w);background:var(--k);border-radius:8px}
 #barras small{grid-column:1/-1;font-size:14px;color:var(--suave)}
 .nota{font-size:14px;color:var(--suave)}
-a{color:#9fe3f0}.cierra{width:100%;margin-top:14px;background:var(--tinta);color:#0b2a34;border-radius:22px;font-weight:500}
+a{color:#9fe3f0}.cierra{width:100%;margin-top:14px;background:var(--tinta);color:#060506;border-radius:22px;font-weight:500}
 #carga{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;background:var(--fondo);z-index:2}
 @media(min-width:860px){main{inset:auto 28px 28px auto;width:400px;border-radius:24px;padding:18px;gap:14px}header{padding:28px 0 0 32px;right:460px}h1{font-size:38px;margin-bottom:14px}#kilos{font-size:32px}#graf{height:130px}}
 @media(max-height:700px) and (max-width:859px){h1{font-size:20px;margin-bottom:4px}#graf{height:68px}main{gap:5px}}
+@font-face{font-family:'Mona Sans';src:url('./mona.woff2') format('woff2');font-weight:200 900;font-stretch:75% 125%}
+header h1{display:none}.sel{position:relative;z-index:3}header{z-index:1}
 </style></head><body>
 <canvas id="lienzo" tabindex="0" aria-label="Esqueleto en 3D haciendo el ejercicio. Arrastra para girarlo o usa las flechas; espacio para reproducir."></canvas>
 <svg id="enc" aria-hidden="true"></svg>

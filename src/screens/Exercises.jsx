@@ -53,7 +53,6 @@ export function ExerciseDetail({ exercise: e, exercises, mass, zones = [], favor
     <Page title={e.name} onClose={onClose} actions={<button className="icon" aria-pressed={favorite} aria-label="Favorito" onClick={onFavorite}><Heart fill={favorite ? 'currentColor' : 'none'} /></button>}>
       <main>
         <LoadView key={e.key} exercise={e} exercises={exercises} mass={mass} />
-        <h1>{e.name}</h1>
         {zones.filter(z => SKIP[z]?.includes(e.key.split('~')[0])).map(z => <p className="warn" key={z}>Carga bastante esta zona que te molesta: {ZONES[z].toLowerCase()}. Mejor elige otro.</p>)}
         <p className="muted">{e.equipment.map(q => EQUIPMENT[q] ?? 'Peso corporal').join(' · ')}</p>
         <div className="muscles"><p><small className="dot">Principales</small><b>{e.muscles}</b></p>{e.assistants && <p><small className="dot second">Secundarios</small><b>{e.assistants}</b></p>}</div>

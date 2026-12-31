@@ -1,19 +1,19 @@
 import { fit, weightsFor } from './plates.mjs';
 import { canDo } from './equipment.mjs';
-import { PATTERNS, TIMED, loadsZone, prescription } from './generator.mjs';
+import { TIMED, candidates, loadsZone, prescription } from './generator.mjs';
 import { patternOf, firstWeight, pauseSets, suggest, lastEntry } from './progression.mjs';
 
-export function buildItem(ex, plan, history, rehab = false, { careful = false, deload = false, gear = null, now = Date.now() } = {}) {
+export function buildItem(ex, plan, history, rehab = false, { careful = false, deload = false, gear = null, now = Date.now(), level, marks } = {}) {
   const last = lastEntry(history, ex.key);
   const hint = rehab ? null : suggest(history, ex.key, plan.reps, now);
-  const normal = rehab ? '' : hint ? hint.kg : firstWeight(ex, careful);
+  const normal = rehab ? '' : hint ? hint.kg : firstWeight(ex, careful, { level, marks, reps: plan.reps });
   const kg = deload && normal !== '' ? Math.round(normal * 0.9 * 2) / 2 : normal;
   const before = last ? Math.max(...last.sets.map(s => Number(s.kg) || 0)) : 0;
   const full = kg !== '' && last?.sets.every(s => Number(s.reps) >= 20), near = fit(kg, before, rehab ? null : weightsFor(ex, gear));
   const count = rehab ? plan.sets : deload ? Math.ceil(plan.sets / 2) : last ? pauseSets((now - last.at) / 86400000, plan.sets) : plan.sets;
   return {
     key: ex.key, rest: plan.rest, target: plan.reps, unit: plan.unit ?? 'reps', note: plan.note ?? '', ...(plan.was ? { was: plan.was } : {}), link: Boolean(plan.link), tested: Boolean(last) || rehab || deload || kg === '', prev: last?.sets.map(({ reps, kg: k }) => ({ reps, kg: k })) ?? [],
-    hint: deload ? 'Semana suave: la mitad de series y un 10 % menos.' : near.reason ?? (near.next && !full ? `Tu siguiente peso es ${String(near.next).replace('.', ',')} kg, mucho salto: suma repeticiones, hasta 20.` : null) ?? hint?.reason ?? (kg !== '' ? 'Peso de salida prudente: corrígelo según lo veas.' : ''), effort: null,
+    hint: deload ? 'Semana suave: la mitad de series y un 10 % menos.' : near.reason ?? (near.next && !full ? `Tu siguiente peso es ${String(near.next).replace('.', ',')} kg, mucho salto: suma repeticiones, hasta 20.` : null) ?? hint?.reason ?? (kg !== '' ? 'Peso de salida prudente: corrígelo según lo veas.' : ex.equipment.includes('Band') && !rehab ? 'Elige una banda con la que te queden 2 o 3 repeticiones de margen.' : ''), effort: null,
     sets: Array.from({ length: count }, (_, i) => ({ reps: last?.sets[i]?.reps ?? plan.reps[0], kg: kg === '' ? '' : String(full && near.next ? near.next : near.kg), done: false })),
   };
 }
@@ -30,12 +30,12 @@ export function atPlace(day, exercises, owned = null, { zones = [], have = owned
   items = items.map(i => {
     if (!lacks(i.key) && !loadsZone(i.key, zones)) return i;
     const p = patternOf(i.key);
-    const key = (PATTERNS[p] ?? []).find(k => !used.has(k) && exercises[k] && (!have || canDo(exercises[k], have)) && !loadsZone(k, zones));
+    const key = candidates(p, loadsZone(i.key, zones)).find(k => !used.has(k) && exercises[k] && (!have || canDo(exercises[k], have)) && !loadsZone(k, zones));
     if (!key) { missing.push(i.key); return { ...i, out: true }; }
     used.add(key);
     changes.push([i.key, key]);
     // De segundos a repeticiones, o al revés, las cifras del otro no valen.
-    const dose = TIMED.has(key) !== (i.unit === 's') ? { unit: undefined, ...prescription(key, p, goal, level) } : {};
+    const dose = TIMED.has(key) !== (i.unit === 's') || patternOf(key) !== p ? { unit: undefined, ...prescription(key, patternOf(key), goal, level) } : {};
     return { ...i, ...dose, key, was: i, note: `Hoy en lugar de ${exercises[i.key].name}, por ${lacks(i.key) ? 'el material' : 'la molestia'}.` };
   });
   for (let n = items.length - 1; n >= 0; n--) if (items[n].out) items = removeAt(items, n);
@@ -50,10 +50,10 @@ export function easeRoutine(days, exercises, zones, opts) {
 }
 
 /** La sesión es una copia: la rutina no cambia hasta que se guarda y se pide. */
-export function startSession({ day, exercises, history, now = Date.now(), careful = false, deload = false, gear = null, owned = null, zones = [], have = owned, goal, level }) {
+export function startSession({ day, exercises, history, now = Date.now(), careful = false, deload = false, gear = null, owned = null, zones = [], have = owned, goal, level, marks }) {
   const here = atPlace(day, exercises, owned, { zones, have, goal, level });
   return { id: `s${now}`, dayId: day?.id ?? null, name: day?.name ?? 'Entreno libre', startedAt: now, restEndsAt: null, changed: false, rehab: Boolean(day?.rehab), circuit: Boolean(day?.circuit), ...(here.missing.length ? { left: day.items.filter(i => here.missing.includes(i.key)) } : {}), ...(day?.section ? { section: day.section, phase: day.phase } : {}), deload: deload && !day?.rehab,
-    items: here.items.map(i => buildItem(exercises[i.key], i, history, day.rehab, { careful, deload: deload && !day.rehab, gear, now })) };
+    items: here.items.map(i => buildItem(exercises[i.key], i, history, day.rehab, { careful, deload: deload && !day.rehab, gear, now, level, marks })) };
 }
 
 export const doneSets = session => session.items.reduce((n, i) => n + i.sets.filter(s => s.done && s.type !== 'C').length, 0);
@@ -64,10 +64,10 @@ export function finishSession(session, now = Date.now()) {
 }
 
 /** Cambia un ejercicio conservando lo ya hecho: las series hechas se quedan con el anterior. */
-export function swapItem(session, index, ex, history, gear = null) {
+export function swapItem(session, index, ex, history, gear = null, who = {}) {
   const old = session.items[index];
   const done = old.sets.filter(s => s.done);
-  const fresh = buildItem(ex, { sets: Math.max(1, old.sets.filter(s => s.type !== 'C').length - done.filter(s => s.type !== 'C').length), reps: old.target, rest: old.rest, unit: old.unit, link: old.link }, history, session.rehab, { gear, deload: session.deload });
+  const fresh = buildItem(ex, { sets: Math.max(1, old.sets.filter(s => s.type !== 'C').length - done.filter(s => s.type !== 'C').length), reps: old.target, rest: old.rest, unit: old.unit, link: old.link }, history, session.rehab, { gear, deload: session.deload, ...who });
   const items = [...session.items];
   items.splice(index, 1, ...(done.length ? [{ ...old, sets: done, link: false }, fresh] : [fresh]));
   return { ...session, items, changed: true };

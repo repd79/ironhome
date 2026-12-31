@@ -97,3 +97,9 @@ button.go { display: flex; justify-content: flex-start; gap: 12px; text-align: l
 .card > p { margin: 0; } .views .chips button { flex: 1; padding: 0 8px; font-size: 15px; gap: 6px; }
 .plan .thumb img, .tiles .thumb img, .how .thumb img { transform: scale(1.35); filter: brightness(1.45); }
 .file { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin: 6px 0; border: 1px dashed var(--line); border-radius: 14px; cursor: pointer; } .file svg { width: 20px; } .file input { position: absolute; inset: 0; opacity: 0; } .file:focus-within { outline: 3px solid #9fe3f0; outline-offset: 2px; }
+.noimg { display: grid; place-items: center; color: #d9d2d4; } .noimg svg { width: 52px; height: 52px; stroke-width: 1.25; }
+.mark { display: grid; grid-template-columns: 1fr 96px 92px; gap: 8px; align-items: center; margin: 6px 0; } .mark label { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 14px; } .mark input { text-align: center; padding: 8px 4px; } label > h3 { margin-bottom: 4px; }
+.weigh { display: flex; gap: 8px; } .weigh input { flex: 1; min-width: 0; } .set .type:disabled { opacity: 1; border-color: transparent; background: none; }
+.clock.work { background: radial-gradient(circle at 50% 20%, #ff5a1f55, transparent 70%); } .clock.work > b { color: var(--accent); } .clock.pause { background: radial-gradient(circle at 50% 20%, #1a96aa40, transparent 70%); } .clock.pause > b { color: #7fdcea; } .clock { padding-top: 2vh; }
+#root:not(:has(.page)) .toast { top: auto; bottom: calc(76px + env(safe-area-inset-bottom)); }
+.clock .viewer.small { height: 32dvh; min-height: 190px; } .clock { gap: 8px; } .clock > b { font-size: 96px; }

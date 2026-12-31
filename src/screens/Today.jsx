@@ -3,10 +3,10 @@ import { Bandage, Flame, Play, Plus, Repeat, Sparkles, Timer, TriangleAlert } fr
 import { Chips, Go, Sheet, date } from '../ui.jsx';
 import { Thumb } from '../viewer.jsx';
 import { deloadDue } from '../lib/progression.mjs';
-import { ZONES } from '../lib/generator.mjs';
+import { ZONES, lasts } from '../lib/generator.mjs';
 import { atPlace, doneSets, isStale } from '../lib/session.mjs';
 
-export default function Today({ plan, exercises, session, history, blocked, stop, sore, onPain, profile, level, owned, places, onPlace, onCircuits, onStart, onTimer, onResume, onSaveSession, onDiscard, onSetup }) {
+export default function Today({ plan, exercises, session, history, blocked, stop, sore, onPain, profile, level, owned, places, onPlace, onCircuits, onStart, onTimer, onResume, onSaveSession, onDiscard, onSetup, onHealth }) {
   const [pick, setPick] = useState(false);
   const days = plan.days;
   const day = days[plan.next % Math.max(1, days.length)];
@@ -18,7 +18,7 @@ export default function Today({ plan, exercises, session, history, blocked, stop
   return (
     <main>
       <h1>Hoy</h1>
-      {blocked && <section className="card accent" role="alert"><h2><TriangleAlert /> Antes de entrenar</h2><p>{blocked}</p>{stop ? <button onClick={() => onPain(null)}>Ya lo he consultado y puedo entrenar</button> : <button className="primary" onClick={onSetup}>Revisar mis respuestas</button>}</section>}
+      {blocked && <section className="card accent" role="alert"><h2><TriangleAlert /> Antes de entrenar</h2><p>{blocked}</p>{stop ? <button onClick={() => onPain(null)}>Ya lo he consultado y puedo entrenar</button> : <button className="primary" onClick={onHealth}>Revisar mis respuestas</button>}</section>}
       {places?.list.length > 1 && !session && !blocked && <Chips label="Dónde entrenas hoy" value={places.at} onChange={onPlace} options={places.list.map((x, i) => [i, x.name])} />}
       {session && (
         <section className="card accent">
@@ -35,9 +35,9 @@ export default function Today({ plan, exercises, session, history, blocked, stop
         <section className="card">
           <p className="muted">Te toca</p>
           <h2>{day.name}</h2>
-          <p className="muted">{here.items.length ? `${here.items.length} ejercicios · ${here.items.reduce((n, i) => n + i.sets, 0)} series` : 'Sin ejercicios que puedas hacer aquí.'}</p>
+          <p className="muted">{here.items.length ? `${here.items.length} ejercicios · ${here.items.reduce((n, i) => n + i.sets, 0)} series · unos ${lasts(here.items)} min` : 'Sin ejercicios que puedas hacer aquí.'}</p>
           {here.missing.length > 0 && <p className="muted">Hoy se quedan fuera: {here.missing.map(k => exercises[k].name).join(', ')}.</p>}
-          {sore.length > 0 && <p className="hot">Hoy cuidamos: {names(sore)}. {here.changes.length || here.missing.length ? 'Tu rutina no cambia, solo el entreno de hoy.' : 'Este entreno no lleva ejercicios de los que más la cargan.'}</p>}
+          {sore.length > 0 && <p className="hot">Hoy cuidamos: {names(sore)}. {here.changes.length || here.missing.length ? 'Tu rutina no cambia, solo el entreno de hoy.' : 'No hemos encontrado aquí ejercicios de nuestra lista para esa zona. Si alguno te duele, cámbialo o quítalo.'}</p>}
           {here.changes.length > 0 && <small>{here.changes.map(([a, b]) => `${exercises[a].name} → ${exercises[b].name}`).join(' · ')}</small>}
           <button className="primary" disabled={!here.items.length} onClick={() => onStart(day)}><Play />Empezar</button>
           <ul className="plan">{here.items.map((i, n) => <li key={n}><Thumb exercise={i.key} /><span>{exercises[i.key].name}<small>{i.sets} × {i.reps[0]}–{i.reps[1]}{i.unit === 's' ? ' s' : ''}</small></span></li>)}</ul>

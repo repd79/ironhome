@@ -328,9 +328,9 @@ test('Hoy dice qué no se puede hacer en ese lugar', () => {
 });
 
 import { stepsOf } from '../src/lib/steps.mjs';
-test('todo lo que proponen las rutinas tiene pasos, salvo abdomen con aparato', () => {
+test('todo lo que proponen las rutinas tiene pasos', () => {
   const none = Object.values(PATTERNS).flat().filter(k => !stepsOf(k));
-  assert.deepEqual(none.sort(), ['pallof', 'pallof_polea', 'piernas_colgado']);
+  assert.deepEqual(none.sort(), []);
 });
 test('mancuernas: una o dos, y el total las cuenta', () => {
   assert.equal(exercises.goblet.pair, false);
@@ -366,4 +366,34 @@ test('una molestia crónica nueva adapta toda la rutina, con cualquier zona y ma
       assert.equal(x.unit === 's', ['plancha', 'plancha_lateral', 'sent_pared'].includes(x.key), x.key);
     }
   }
+});
+
+import { lasts } from '../src/lib/generator.mjs';
+import { firstWeight } from '../src/lib/progression.mjs';
+import { packs, weekProtein } from '../src/lib/nutrition.mjs';
+test('con molestia de rodilla no sale ninguna sentadilla, zancada ni salto', () => {
+  for (const preset of Object.values(PRESETS)) for (const level of ['principiante', 'avanzado']) {
+    const plan = generate({ exercises, owned: preset.items, days: 3, level, zones: ['rodilla'] });
+    for (const i of plan.days.flatMap(d => d.items)) assert.ok(!/sentadilla|zancada|salto|prensa/i.test(exercises[i.key].name), i.key);
+  }
+});
+test('la rutina cabe en el tiempo pedido y los días de pierna no son iguales', () => {
+  for (const goal of ['musculo', 'fuerza', 'salud', 'grasa']) for (const minutes of [20, 30, 45, 60]) for (const days of [2, 3, 5]) {
+    const plan = generate({ exercises, owned: PRESETS.todo.items, goal, level: 'avanzado', days, minutes });
+    for (const d of plan.days) assert.ok(lasts(d.items) <= minutes * 1.1 || d.items.length === 3, `${goal} ${minutes} ${d.name} ${lasts(d.items)}`);
+  }
+  const p = generate({ exercises, owned: PRESETS.todo.items, goal: 'fuerza', level: 'avanzado', days: 5, minutes: 60 }), [a, b] = [p.days[2], p.days[4]].map(d => d.items.map(i => i.key));
+  assert.ok(a.filter(k => b.includes(k)).length <= 1);
+});
+test('el primer peso sale de la marca, y sube con el nivel si no la hay', () => {
+  const marks = { empujeH: { kg: 80, reps: 5 } }, reps = [4, 6];
+  const kg = firstWeight(exercises.press_banca, false, { level: 'avanzado', marks, reps });
+  assert.ok(kg >= 65 && kg <= 80);
+  assert.ok(firstWeight(exercises.press_banca, true, { level: 'avanzado', marks, reps }) < kg);
+  assert.ok(firstWeight(exercises.press_banca, false, { level: 'avanzado' }) > firstWeight(exercises.press_banca, false));
+});
+test('con cualquier dieta y una alergia hay receta para cada comida', () => {
+  for (const [diet] of DIETS) for (const [a] of AVOID) for (const [m] of MEALS) assert.ok(options(m, { diet, avoid: [a] }).length, `${diet} ${a} ${m}`);
+  for (const [m] of MEALS) assert.ok(options(m, { diet: 'vegana', avoid: ['gluten', 'soja'] }).length > 1, m);
+  assert.deepEqual([packs('garbanzo', 850).text, packs('huevo', 220).text, packs('pollo', 300)], ['3 botes', '1 docena', null]);
 });

@@ -3,11 +3,15 @@ import { ChevronLeft } from 'lucide-react';
 import { Chips, useBack } from '../ui.jsx';
 import { EquipGrid } from './Gear.jsx';
 import { PRESETS, canDo } from '../lib/equipment.mjs';
+import { MARKS } from '../lib/progression.mjs';
+import { GEAR, parseWeights } from '../lib/plates.mjs';
 import { ZONES, generate, screening } from '../lib/generator.mjs';
 
-export default function Onboarding({ exercises, initial, hasPlan, onDone, onSkip }) {
-  const [step, setStep] = useState(0);
+export default function Onboarding({ exercises, initial, hasPlan, onDone, onSkip, from = 0 }) {
+  const [step, setStep] = useState(from);
   const [p, setP] = useState(initial ?? { owned: PRESETS.cuerpo.items, level: 'principiante', goal: 'musculo', days: 3, minutes: 45, age: '', symptoms: false, condition: false, active: false, pregnant: false, clearance: false });
+  const [text, setText] = useState(null);
+  const mark = (k, patch) => set({ marks: { ...p.marks, [k]: { ...p.marks?.[k], ...patch } } });
   const set = patch => setP(old => ({ ...old, ...patch }));
   useBack(() => (step ? setStep(step - 1) : onSkip()));
   const count = Object.values(exercises).filter(e => canDo(e, p.owned)).length;
@@ -28,9 +32,10 @@ export default function Onboarding({ exercises, initial, hasPlan, onDone, onSkip
         <span className="muted">Paso {step + 1} de 3</span>
         <button className="link" onClick={onSkip}>Decidir luego</button>
       </header>
-      <main>
+      <main key={step}>
         {step === 0 && <>
-          <h1>¿Con qué entrenas?</h1>
+          {!initial && <><h1>Tu entreno, a tu medida</h1><p className="muted">Rutina con tu material, técnica en 3D y comidas para tu objetivo. Sin registro: todo se queda en tu móvil. Son tres pasos.</p></>}
+          {initial ? <h1>¿Con qué entrenas?</h1> : <h3>¿Con qué entrenas?</h3>}
           <Chips wrap label="Atajos" options={Object.entries(PRESETS).map(([k, v]) => [k, v.name])}
             value={Object.keys(PRESETS).find(k => String(PRESETS[k].items) === String(p.owned))} onChange={k => set({ owned: PRESETS[k].items })} />
           <EquipGrid owned={p.owned} onChange={owned => set({ owned })} />
@@ -46,6 +51,16 @@ export default function Onboarding({ exercises, initial, hasPlan, onDone, onSkip
           {p.days >= 4 && p.level === 'principiante' && <p className="muted">La guía de la ACSM aconseja 2 o 3 días a quien empieza.</p>}
           <h3>Minutos por sesión</h3>
           <Chips label="Minutos" value={p.minutes} onChange={minutes => set({ minutes })} options={[20, 30, 45, 60].map(n => [n, `${n} min`])} />
+          {p.owned.includes('Dumbbell') && <label className="field"><h3>¿Qué mancuernas tienes? (kg)</h3>
+            <input placeholder="Por ejemplo: 4 6 8 10" value={text ?? (p.gear?.dumbbells ?? []).join(' ').replaceAll('.', ',')} onChange={e => { setText(e.target.value); set({ gear: { ...GEAR, ...p.gear, dumbbells: parseWeights(e.target.value) } }); }} />
+            <small>Así solo te propongo pesos que tienes. Si están todos, como en un gimnasio, déjalo vacío.</small></label>}
+          {p.level !== 'principiante' && p.owned.includes('Barbell') && <>
+            <h3>¿Con cuánto entrenas? (opcional)</h3>
+            <p className="muted">Una serie buena reciente. Sin esto empiezo muy ligero.</p>
+            {MARKS.map(([k, name]) => <div className="mark" key={k}><span>{name}</span>
+              <label><input aria-label={`${name}, kilos`} inputMode="decimal" value={p.marks?.[k]?.kg ?? ''} onChange={e => { const kg = e.target.value.replace(',', '.').replace(/[^\d.]/g, ''); if (!(Number(kg) > 400)) mark(k, { kg }); }} />kg ×</label>
+              <label><input aria-label={`${name}, repeticiones`} inputMode="numeric" value={p.marks?.[k]?.reps ?? ''} onChange={e => mark(k, { reps: e.target.value.replace(/\D/g, '').slice(0, 2) })} />reps</label></div>)}
+          </>}
         </>}
         {step === 2 && <>
           <h1>Sobre ti</h1>
@@ -68,13 +83,13 @@ export default function Onboarding({ exercises, initial, hasPlan, onDone, onSkip
           {p.frail && <p className="warn">Entrena con alguien delante o con supervisión, y con un apoyo cerca.</p>}
           {Number(p.age) >= 65 && <p className="muted">Te preparo 3 días como mucho, con pesos ligeros y ejercicios de equilibrio.</p>}
           {p.pregnant && p.clearance && <p className="warn">Esfuerzo moderado y sin aguantar la respiración. Para y consulta si hay sangrado, pérdida de líquido, dolor en el pecho, mareo, falta de aire que no se pasa, contracciones dolorosas o dolor en la pantorrilla.</p>}
-          {p.age && blocked && <p className="warn">{blocked}</p>}
         </>}
       </main>
       <footer className="foot">
         {step < 2
           ? <button className="primary" onClick={() => setStep(step + 1)}>Seguir{step === 0 ? ` · ${count} ejercicios` : ''}</button>
           : <>
+            {p.age && blocked && <p className="warn" role="alert">{blocked}</p>}
             {lack && <p className="muted">{lack}</p>}
             {hasPlan && <button className="primary" disabled={Boolean(lack)} onClick={() => finish(true)}>Guardar datos</button>}
             {!(hasPlan && blocked) && <button className={hasPlan ? 'wide' : 'primary'} disabled={Boolean(lack)} onClick={() => finish()}>{hasPlan ? 'Guardar y rehacer la rutina' : blocked && p.age ? 'Entrar sin plan' : 'Crear mi rutina'}</button>}

@@ -8,7 +8,7 @@ import { exportData, importData, readBackup, KEYS, PREFIX } from '../lib/store.j
 
 const BackupFile = registerPlugin('BackupFile');
 
-export default function Settings({ onClose, onSetup, onGear, history, exercises }) {
+export default function Settings({ onClose, onSetup, onGear, history, exercises, mass }) {
   const { notify: setMessage } = useUI();
   const [found, setFound] = useState(null);
   const [pending, setPending] = useState(null);
@@ -42,13 +42,20 @@ export default function Settings({ onClose, onSetup, onGear, history, exercises 
     setMessage('Copia restaurada', () => importData(before));
   };
 
+  // La página de cargas lee de aquí el peso de la persona.
+  const openLoads = () => {
+    const kg = Math.round(Number(mass));
+    try { if (kg) localStorage.setItem('articulaciones', JSON.stringify({ ...JSON.parse(localStorage.getItem('articulaciones') ?? '{}'), cuerpo: Math.min(130, Math.max(45, kg)) })); } catch { /* sin espacio: usa el suyo */ }
+    setLoads(true);
+  };
+
   return (
     <Page title="Ajustes" onClose={onClose}>
       <main>
         <Go icon={SlidersHorizontal} onClick={onSetup}>Mi material, objetivo y datos</Go>
         <Go icon={MapPin} onClick={onGear}>Lugares, discos y mancuernas</Go>
         <Go icon={BookOpen} onClick={() => setInfo(true)}>Recomendaciones y fuentes</Go>
-        <Go icon={Bone} onClick={() => setLoads(true)}>Carga en las articulaciones</Go>
+        <Go icon={Bone} onClick={openLoads}>Carga en las articulaciones</Go>
         <h3>Copia de seguridad</h3>
         <button className="wide" onClick={() => save('json', 'application/json', exportData())}><Download />Guardar en un archivo</button>
         <button className="wide" disabled={!history.length} onClick={() => save('csv', 'text/csv', toCSV(history, exercises))}><FileSpreadsheet />Exportar entrenos a hoja de cálculo</button>
@@ -75,7 +82,7 @@ export default function Settings({ onClose, onSetup, onGear, history, exercises 
           <button onClick={() => setWipe(false)}>Cancelar</button>
         </Sheet>
       )}
-      {info && <Info onClose={() => setInfo(false)} onLoads={() => setLoads(true)} />}
+      {info && <Info onClose={() => setInfo(false)} onLoads={openLoads} />}
       {loads && (
         <Page title="Carga en las articulaciones" onClose={() => setLoads(false)}>
           <iframe className="full" src="./articulaciones.html" title="Carga en las articulaciones" />

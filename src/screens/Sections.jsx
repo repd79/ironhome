@@ -46,10 +46,10 @@ export function SectionPage({ id, exercises, owned, busy, blocked, history = [],
   return (
     <Page title={s.name} onClose={onClose}>
       <main>
-        <h1>{s.name}</h1>
         <p>{s.text}</p>
         {rehab && <>
-          <p className="warn">Orientativo: no sustituye a tu fisio. Las series están pendientes de que las revise un profesional. Si él te ha dado otras, sigue las suyas.</p>
+          <p className="warn">Guía general, basada en las fuentes de abajo. Ningún fisio la ha revisado todavía: úsala solo si un médico o fisio ya te ha visto, y si te ha dado otras series, sigue las suyas.</p>
+          <details><summary>No la hagas y pide ayuda médica si…</summary><ul>{s.flags.map(f => <li key={f}>{f}</li>)}</ul></details>
           {hurt.length > 0 && <p className="warn">La última vez te dolió: {hurt.join(', ')}. {last.phase > 0 ? 'Te abrimos la fase anterior.' : 'Si te sigue doliendo, no sigas y consulta a tu fisio o médico.'}</p>}
           <div className="chips">{rehab.phases.map(([name], n) => <button key={name} aria-pressed={n === phase} onClick={() => setPhase(n)}>{n + 1}. {name}</button>)}</div>
         </>}
@@ -57,8 +57,6 @@ export function SectionPage({ id, exercises, owned, busy, blocked, history = [],
         {rehab && <>
           <h3>Cuándo pasar de fase</h3>
           <p>No deberías sentir dolor al hacer los ejercicios. Pasa de fase cuando la completes así y tampoco duela al día siguiente. Si duele, vuelve a la anterior. Lo habitual es trabajar de 4 a 6 semanas, y más si es una lesión antigua.</p>
-          <h3>Pide ayuda médica si</h3>
-          <ul>{s.flags.map(f => <li key={f}>{f}</li>)}</ul>
           <h3>En qué nos basamos</h3>
           <ul>{s.sources.map(([name, url]) => <li key={url}><a href={url} target="_blank" rel="noreferrer">{name}</a></li>)}</ul>
         </>}
@@ -76,9 +74,9 @@ export function SectionPage({ id, exercises, owned, busy, blocked, history = [],
       )}
       {ask === true && (
         <Sheet title="Antes de empezar" onClose={() => setAsk(false)}>
-          <p>¿Te pasa algo de esto?</p>
+          <p>¿Te pasa algo de esto, o no te ha visto aún un médico o fisio?</p>
           <ul>{s.flags.map(f => <li key={f}>{f}</li>)}</ul>
-          <button className="primary" onClick={start}>Nada de esto, empezar</button>
+          <button className="primary" onClick={start}>Nada de esto y ya me han visto: empezar</button>
           <button onClick={() => setAsk('stop')}>Sí, alguna</button>
         </Sheet>
       )}

@@ -35,7 +35,7 @@ export default function Routine({ plan, setPlan, exercises, profile, favorites, 
         {plan.days.map(d => <button key={d.id} aria-pressed={d.id === day?.id} onClick={() => { setOpen(d.id); setEditing(null); }}>{d.name}</button>)}
         <button onClick={() => addDay(false)}><Plus />Día</button>
       </div>
-      {plan.missing?.includes('tironH') && plan.missing.includes('tironV') && <p className="warn">Sin barra, gomas, TRX ni mancuernas la espalda no se puede entrenar bien.</p>}
+      {plan.missing?.includes('tironH') && plan.missing.includes('tironV') && <p className="warn">Sin barra, bandas, TRX ni mancuernas la espalda no se puede entrenar bien.</p>}
       {day && <>
         <label className="field">Nombre del día<input value={day.name} onChange={e => setDay({ name: e.target.value })} /></label>
         {day.items.map((item, i) => {

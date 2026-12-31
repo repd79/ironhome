@@ -2,22 +2,23 @@ import React, { useState } from 'react';
 import { BookOpen, CalendarDays, Coffee, Cookie, Moon, RefreshCw, ShoppingCart, Shuffle, SlidersHorizontal, Soup, Sparkles } from 'lucide-react';
 import { Chips, NumInput, Page, Sheet, useUI } from '../ui.jsx';
 import { PRODUCTS, SHOPS, SHOP_SOURCE } from '../lib/products.mjs';
-import { AVOID, DIETS, FOODS, GOALS, MEALS, RECIPES, allowed, amount, nutrients, nutritionBlock, options, portion, serve, shoppingList, targets, weekCounts, weekPlan, weekProtein } from '../lib/nutrition.mjs';
+import { AVOID, DIETS, FOODS, GOALS, MEALS, RECIPES, allowed, amount, nutrients, nutritionBlock, options, packs, portion, serve, shoppingList, targets, weekCounts, weekPlan, weekProtein } from '../lib/nutrition.mjs';
 
 const MEAL_ICONS = { desayuno: Coffee, comida: Soup, tentempie: Cookie, cena: Moon };
 const MealIcon = ({ meal }) => { const Icon = MEAL_ICONS[meal]; return <i className="badge"><Icon /></i>; };
 const DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const recipe = id => RECIPES.find(r => r.id === id);
 const today = () => (new Date().getDay() + 6) % 7;
-const EMPTY = { goal: 'mantener', sex: 'mujer', age: '', height: '', weight: '', activity: 1.4, endurance: 180, diet: 'todo', avoid: [], health: false };
+const EMPTY = { goal: 'mantener', sex: '', age: '', height: '', weight: '', activity: 1.4, endurance: 180, diet: 'todo', avoid: [], health: false };
 
 function Setup({ initial, known, onDone, onClose }) {
   const [p, setP] = useState({ ...EMPTY, ...initial, age: known?.age || initial?.age || '', weight: known?.weight || initial?.weight || '' });
   const told = Boolean(known?.pregnant || known?.condition);
   const set = patch => setP(old => ({ ...old, ...patch }));
   const num = { ...p, age: Number(p.age), height: Number(p.height), weight: Number(p.weight), health: p.health || told };
-  const valid = num.age >= 1 && num.age <= 110 && num.height >= 120 && num.height <= 230 && num.weight >= 30 && num.weight <= 300;
+  const valid = p.sex && num.age >= 1 && num.age <= 110 && num.height >= 120 && num.height <= 230 && num.weight >= 30 && num.weight <= 300;
   const block = valid ? nutritionBlock(num) : null;
+  const hope = valid && !block ? (t => [weekProtein(weekPlan(num, t), t), t.protein])(targets(num)) : null;
   const gaps = MEALS.filter(([m]) => !options(m, p).length).map(m => m[1].toLowerCase());
   return (
     <Page title="Mi plan de comidas" onClose={onClose}>
@@ -40,7 +41,8 @@ function Setup({ initial, known, onDone, onClose }) {
         {block && <p className="warn">{block}</p>}
         {gaps.length > 0 && <p className="warn">Con esos filtros no hay recetas de: {gaps.join(', ')}. Ese hueco quedará vacío.</p>}
       </main>
-      <footer className="foot">{!valid && <p className="muted">Escribe tu edad, una altura entre 120 y 230 cm y un peso entre 30 y 300 kg.</p>}<button className="primary" disabled={!valid || Boolean(block)} onClick={() => onDone(num)}>{initial ? 'Guardar y rehacer la semana' : 'Crear mi semana'}</button></footer>
+      <footer className="foot">{!valid && <p className="muted">{!p.sex && num.age && num.height && num.weight ? 'Elige mujer o hombre: cambia el cálculo de calorías.' : 'Elige sexo y escribe tu edad, una altura entre 120 y 230 cm y un peso entre 30 y 300 kg.'}</p>}
+        {hope && hope[0] < hope[1] * 0.8 && <p className="warn">Con esos filtros la semana se queda en unos {hope[0]} g de proteína al día, y la meta son {hope[1]} g. Puedes crearla, pero te conviene ajustarla con un dietista-nutricionista.</p>}<button className="primary" disabled={!valid || Boolean(block)} onClick={() => onDone(num)}>{initial ? 'Guardar y rehacer la semana' : 'Crear mi semana'}</button></footer>
     </Page>
   );
 }
@@ -50,7 +52,6 @@ function Recipe({ r, items, onClose, onSwap }) {
   return (
     <Page title={r.name} onClose={onClose}>
       <main>
-        <h1>{r.name}</h1>
         <p className="muted">{r.min} min · {n.kcal} kcal · {n.protein} g proteína · {n.carbs} g hidratos · {n.fat} g grasa</p>
         <h3>Ingredientes, 1 ración</h3>
         <ul>{Object.entries(items).map(([f, g]) => <li key={f}>{FOODS[f].name}: <b>{amount(f, g)}</b></li>)}</ul>
@@ -108,7 +109,7 @@ export default function Food({ food, setFood, profile, onWeight }) {
         <section className="card totals">
           {[['kcal', 'kcal', ''], ['protein', 'Proteína', ' g'], ['carbs', 'Hidratos', ' g'], ['fat', 'Grasa', ' g']].map(([k, t, u]) => <div key={k}><b>{sum(k)}{u}</b><small>{t}</small><small>meta {goal[k]}{u}</small></div>)}
         </section>
-        {protein < goal.protein * 0.85 && <p className="warn">{food.profile.avoid.length || food.profile.diet !== 'todo' ? 'Con lo que comes, la' : 'La'} semana se queda en unos {protein} g de proteína al día, y la meta son {goal.protein} g. Cambia alguna receta por otra con más proteína: al cambiarla, salen primero.</p>}
+        {protein < goal.protein * 0.85 && <p className="warn">{food.profile.avoid.length || food.profile.diet !== 'todo' ? 'Con lo que comes, la' : 'La'} semana se queda en unos {protein} g de proteína al día, y la meta son {goal.protein} g. {food.profile.avoid.length || food.profile.diet !== 'todo' ? 'Con tus filtros no tenemos recetas para llegar: un dietista-nutricionista puede ayudarte a completarla.' : 'Cambia alguna receta por otra con más proteína: al cambiarla, salen primero.'}</p>}
         {meals.map(({ m, name, r, s }) => r ? (
           <button className="item" key={m} onClick={() => setOpen({ id: r.id, items: s.items, meal: m })}><MealIcon meal={m} /><span><small className="hot">{name}</small><b>{r.name}</b><small>{r.min} min · {s.kcal} kcal · {s.protein} g proteína</small></span></button>
         ) : <p className="muted" key={m}>{name}: ninguna receta cumple tus filtros.</p>)}
@@ -122,12 +123,12 @@ export default function Food({ food, setFood, profile, onWeight }) {
         <p className="muted">Estimaciones para adultos sanos, con valores medios de cada alimento. No es una dieta médica: consulta a un médico o dietista-nutricionista antes de seguirla. Si en 2 o 3 semanas tu peso no va como quieres, cambia tus datos.</p>
       </>}
       {view === 'compra' && <>
-        <p className="muted">Para toda la semana.</p>
+        <p className="muted">Para toda la semana. Los envases son aproximados: cambian según la marca.</p>
         <Chips wrap label="Dónde compras" value={food.shop ?? ''} onChange={shop => setFood({ ...food, shop })} options={[['', 'Cualquier súper'], ...SHOPS]} />
         <div className="row"><span>Personas</span><Chips label="Personas" value={food.people} onChange={people => setFood({ ...food, people })} options={[1, 2, 3, 4].map(n => [n, String(n)])} /></div>
         {list.map(([aisle, items]) => (
           <section key={aisle}><h3>{aisle}</h3>{items.map(([f, g]) => { const had = food.had?.[f] ?? g, some = food.bought.includes(f), got = some && had >= g; return (
-            <label className={`check buy${got ? ' got' : ''}`} key={f}><input type="checkbox" checked={got} onChange={() => setFood({ ...food, had: { ...food.had, [f]: g }, bought: got ? food.bought.filter(x => x !== f) : [...food.bought.filter(x => x !== f), f] })} /><span>{FOODS[f].name}{PRODUCTS[f]?.[food.shop] && <small>{PRODUCTS[f][food.shop]}</small>}{some && !got && <small className="need">Ya tienes {amount(f, had)}; te faltan {amount(f, g - had)}</small>}</span><b>{amount(f, g)}</b></label>
+            <label className={`check buy${got ? ' got' : ''}`} key={f}><input type="checkbox" checked={got} onChange={() => setFood({ ...food, had: { ...food.had, [f]: g }, bought: got ? food.bought.filter(x => x !== f) : [...food.bought.filter(x => x !== f), f] })} /><span>{FOODS[f].name}{(k => k && <small>Usas {amount(f, g)}{k.size && ` · ${k.text.split(' ')[1]} ${k.size}`}</small>)(packs(f, g))}{PRODUCTS[f]?.[food.shop] && <small>{PRODUCTS[f][food.shop]}</small>}{some && !got && <small className="need">Ya tienes {amount(f, had)}; te faltan {amount(f, g - had)}</small>}</span><b>{packs(f, g)?.text ?? amount(f, g)}</b></label>
           ); })}</section>
         ))}
         {food.shop && <p className="muted">{food.shop === 'lidl' ? 'De Lidl hemos podido confirmar pocos productos. ' : ''}Vistos en diciembre de 2026 en: <a href={SHOP_SOURCE[food.shop][1]} target="_blank" rel="noreferrer">{SHOP_SOURCE[food.shop][0]}</a>. Pueden cambiar o no estar en tu tienda. La app no muestra precios ni tiene relación con el súper. Mira siempre la etiqueta, sobre todo si tienes alergia.</p>}

@@ -42,6 +42,7 @@ export default function App() {
   const [food, setFood] = useStored('food', null);
   const [notes, setNotes] = useStored('notes', {});
   // Lo que molesta hoy: las zonas caducan al acabar el día; el aviso médico, solo cuando la persona lo quita.
+  const [body, setBody] = useStored('body', []); // peso corporal: [{ at, kg }], lo último primero
   const [pain, setPain] = useStored('pain', null);
   const [ease, setEase] = useState(null);
   const [recap, setRecap] = useState(null);
@@ -97,7 +98,7 @@ export default function App() {
   const start = (day, deload = false) => {
     if (blocked) { setSection(null); setScreen(null); setTab('hoy'); notify(blocked); return; }
     if (session) { setScreen('entreno'); return; }
-    const next = startSession({ day, exercises, history, deload, careful: Number(user.age) >= 65 || today.zones.length > 0, gear: user.gear, owned: user.places?.length > 1 ? user.owned : null, zones: sore, have: user.owned, goal: user.goal, level: user.level });
+    const next = startSession({ day, exercises, history, deload, careful: Number(user.age) >= 65 || today.zones.length > 0, gear: user.gear, owned: user.places?.length > 1 ? user.owned : null, zones: sore, have: user.owned, goal: user.goal, level: user.level, marks: user.marks });
     if (day?.items.length && !next.items.length) { notify('Con esa molestia no queda ningún ejercicio de este entreno.'); return; }
     setSection(null);
     setSession(next);
@@ -126,8 +127,21 @@ export default function App() {
     setScreen(null);
     setTab(record.items.length ? 'progreso' : 'hoy');
   };
+  const logWeight = kg => {
+    if (!(Number(kg) > 0) || Number(body[0]?.kg) === Number(kg)) return;
+    const today = new Date().toDateString();
+    setBody([{ at: Date.now(), kg: Number(kg) }, ...body.filter(b => new Date(b.at).toDateString() !== today)]);
+  };
+  // Apuntar el peso actualiza también la carga articular y las calorías.
+  const weigh = kg => {
+    logWeight(kg);
+    setProfile(p => (p ? { ...p, weight: kg } : p));
+    setFood(f => (f ? { ...f, profile: { ...f.profile, weight: kg } } : f));
+    notify('Peso apuntado');
+  };
   const completeSetup = (next, generated) => {
-    setProfile(next.places?.length ? patchPlace(next, { owned: next.owned }) : next);
+    setProfile(next.places?.length ? patchPlace(next, { owned: next.owned, gear: next.gear ?? null }) : next);
+    logWeight(next.weight);
     if (generated) {
       const before = plan;
       setPlan({ ...generated, next: 0 });
@@ -181,23 +195,23 @@ export default function App() {
     notify('Añadido a tu rutina', () => setPlan(before));
   };
   const setup = () => setScreen('alta');
-  const onboarding = screen === 'alta' || screen === 'rehacer' || (!profile && !skipped);
+  const onboarding = screen === 'alta' || screen === 'rehacer' || screen === 'salud' || (!profile && !skipped);
 
   return (
     <UI.Provider value={{ notify, undoable }}>
       {onboarding ? (
-        <Onboarding exercises={exercises} initial={profile && user} hasPlan={plan.days.length > 0 && screen !== 'rehacer'} onDone={completeSetup} onSkip={() => { setSkipped(true); setScreen(null); }} />
+        <Onboarding from={screen === 'salud' ? 2 : 0} exercises={exercises} initial={profile && user} hasPlan={plan.days.length > 0 && screen !== 'rehacer'} onDone={completeSetup} onSkip={() => { setSkipped(true); setScreen(null); }} />
       ) : (
         <>
           <header className="bar top"><b className="logo"><img src="./emblema.png" alt="" />IRON<i>HEIM</i></b><button className="icon" aria-label="Ajustes" onClick={() => setScreen('ajustes')}><Cog /></button></header>
           {tab === 'hoy' && <Today plan={plan} exercises={exercises} session={session} history={history} blocked={blocked} stop={Boolean(stop)} sore={sore} onPain={setPain} profile={user} level={user.level} onTimer={() => { setWod(null); setScreen('crono'); }} onCircuits={() => setScreen('circuitos')} owned={user.places?.length > 1 ? user.owned : null} places={{ list: user.places ?? [], at: user.place ?? 0 }} onPlace={place => setProfile(p => ({ ...p, place }))}
-            onStart={start} onResume={() => setScreen('entreno')} onSaveSession={() => finish(false)} onDiscard={discard} onSetup={setup} />}
+            onStart={start} onResume={() => setScreen('entreno')} onSaveSession={() => finish(false)} onDiscard={discard} onSetup={setup} onHealth={() => setScreen('salud')} />}
           {tab === 'rutina' && <Routine plan={plan} setPlan={setPlan} exercises={exercises} profile={user} favorites={favorites} onInfo={setInfo} onSetup={() => setScreen('rehacer')} onShuffle={shuffle} canOne={i => { const n = generate({ exercises: base, ...user }).days.length; return n === plan.days.length && i < n; }} />}
           {tab === 'ejercicios' && <main><h1>Ejercicios</h1><ExerciseList exercises={exercises} owned={user.owned} favorites={favorites} onInfo={setInfo}><SectionList onOpen={setSection} /><h3>Todos</h3></ExerciseList></main>}
-          {tab === 'comida' && <Food food={food} setFood={setFood} profile={profile} onWeight={weight => setProfile(p => (p ? { ...p, weight } : p))} />}
-          {tab === 'progreso' && <Progress history={history} setHistory={setHistory} exercises={exercises} profile={user} onSaveDay={saveDay} />}
+          {tab === 'comida' && <Food food={food} setFood={setFood} profile={profile} onWeight={weight => { logWeight(weight); setProfile(p => (p ? { ...p, weight } : p)); }} />}
+          {tab === 'progreso' && <Progress history={history} setHistory={setHistory} exercises={exercises} profile={user} body={body} onWeigh={weigh} onSaveDay={saveDay} />}
           <nav className="tabs">{TABS.map(([id, name, Icon]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}><Icon />{name}</button>)}</nav>
-          {screen === 'ajustes' && <Settings history={history} exercises={exercises} onClose={() => setScreen(null)} onSetup={setup} onGear={() => setScreen('lugares')} />}
+          {screen === 'ajustes' && <Settings history={history} exercises={exercises} mass={user.weight} onClose={() => setScreen(null)} onSetup={setup} onGear={() => setScreen('lugares')} />}
           {screen === 'lugares' && <Gear profile={profile ?? DEFAULTS} setProfile={setProfile} onClose={() => setScreen('ajustes')} />}
           {screen === 'circuitos' && <Circuits exercises={exercises} profile={today} busy={Boolean(session)} onInfo={setInfo} onStart={start} onClock={w => { setWod(w); setScreen('crono'); }} onClose={() => setScreen(null)} />}
           {screen === 'crono' && <Timer wod={wod} exercises={exercises} onSave={saveClock} onClose={() => setScreen(wod ? 'circuitos' : null)} />}

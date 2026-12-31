@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Activity, BatteryCharging, CalendarPlus, ChevronRight, Dumbbell, Trash2, Trophy } from 'lucide-react';
+import { Activity, BatteryCharging, Scale, CalendarPlus, ChevronRight, Dumbbell, Trash2, Trophy } from 'lucide-react';
 import { Page, Sheet, date, useUI } from '../ui.jsx';
 import { weeklySets } from '../lib/session.mjs';
 import { curve, recovery } from '../lib/strength.mjs';
@@ -74,7 +74,24 @@ function Curve({ exercise, name, history, onClose }) {
   );
 }
 
-export default function Progress({ history, setHistory, exercises, profile, onSaveDay }) {
+function Weight({ body, onWeigh }) {
+  const [text, setText] = useState('');
+  const kg = Number(text), points = body.slice(0, 30).reverse(), all = points.map(p => p.kg), lo = Math.min(...all), hi = Math.max(...all);
+  const x = i => 12 + i * 296 / Math.max(1, points.length - 1), y = v => 70 - (hi === lo ? 30 : (v - lo) / (hi - lo) * 56);
+  return (
+    <section className="card">
+      <h2><Scale /> Tu peso</h2>
+      {points.length > 0 && <p><b>{num(body[0].kg)} kg</b> <small>{date(body[0].at)}{body.length > 1 ? ` · ${body[0].kg - body.at(-1).kg > 0 ? '+' : ''}${num(Math.round((body[0].kg - body.at(-1).kg) * 10) / 10)} kg desde el ${date(body.at(-1).at)}` : ''}</small></p>}
+      {points.length > 1 && <svg viewBox="0 0 320 84" role="img" aria-label={`Peso de ${num(points[0].kg)} a ${num(points.at(-1).kg)} kg`}>
+        <polyline points={points.map((p, i) => `${x(i)},${y(p.kg)}`).join(' ')} fill="none" stroke="var(--accent)" strokeWidth="3" strokeLinejoin="round" />
+        {points.map((p, i) => <circle key={i} cx={x(i)} cy={y(p.kg)} r="4" fill="var(--ink)" />)}</svg>}
+      <div className="weigh"><input aria-label="Tu peso de hoy, en kg" inputMode="decimal" placeholder="Peso de hoy, en kg" value={text} onChange={e => setText(e.target.value.replace(',', '.').replace(/[^\d.]/g, ''))} />
+        <button disabled={!(kg >= 30 && kg <= 300)} onClick={() => { onWeigh(kg); setText(''); }}>Apuntar</button></div>
+    </section>
+  );
+}
+
+export default function Progress({ history, setHistory, exercises, profile, body, onWeigh, onSaveDay }) {
   const { undoable } = useUI();
   const [open, setOpen] = useState(null);
   const muscles = weeklySets(history, exercises);
@@ -109,6 +126,7 @@ export default function Progress({ history, setHistory, exercises, profile, onSa
         <h2><Trophy /> Tu máximo peso</h2>
         <Few items={Object.entries(best)} render={([k, kg]) => <button className="item" key={k} onClick={() => setChart(k)}><span>{exercises[k]?.name ?? 'Ejercicio borrado'}<small>Ver evolución</small></span><b>{num(kg)} kg</b></button>} />
       </section>}
+      <Weight body={body} onWeigh={onWeigh} />
       {chart && <Curve exercise={chart} name={exercises[chart]?.name ?? 'Ejercicio borrado'} history={history} onClose={() => setChart(null)} />}
       {current && <Detail session={current} exercises={exercises} onSaveDay={onSaveDay} onClose={() => setOpen(null)}
         onChange={next => setHistory(history.map(s => (s.id === next.id ? next : s)))}

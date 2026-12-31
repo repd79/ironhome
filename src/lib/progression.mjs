@@ -1,15 +1,28 @@
 import { PATTERNS } from './generator.mjs';
 
 export const patternOf = key => Object.keys(PATTERNS).find(p => PATTERNS[p].includes(key.split('~')[0]));
+/** Marcas que se preguntan a quien ya entrena. */
+export const MARKS = [['sentadilla', 'Sentadilla'], ['empujeH', 'Press de banca'], ['bisagra', 'Peso muerto'], ['empujeV', 'Press de hombro con barra'], ['tironH', 'Remo con barra']];
+const SAME = ['sentadilla', 'press_banca', 'peso_muerto', 'press', 'remo'];
+/** Peso de trabajo a partir de una marca (Epley), con una repetición de margen y menos en las variantes. */
+function fromMark(ex, mark, reps, col) {
+  const max = Number(mark.reps) > 1 ? mark.kg * (1 + Math.min(12, mark.reps) / 30) : Number(mark.kg);
+  const part = col === 0 ? (SAME.includes(ex.key.split('~')[0]) ? 1 : 0.75) : col === 1 && ex.pair ? 0.3 : 0.35;
+  const kg = max * part / (1 + (reps[1] + 1) / 30);
+  return Math.max(1, round(kg, col === 0 ? 2.5 : kg < 12 ? 1 : 2));
+}
 const LEGS = ['sentadilla', 'bisagra', 'unaPierna', 'gemelo'];
 const round = (kg, step) => Math.max(0, Math.round(kg / step) * step);
 
-export function firstWeight(ex, careful = false) {
+export function firstWeight(ex, careful = false, { level, marks, reps = [8, 12] } = {}) {
   const p = patternOf(ex.key);
   const col = ex.equipment.includes('Barbell') ? 0 : ex.equipment.includes('Dumbbell') ? 1 : ex.equipment.includes('Kettlebell') ? 2 : null;
   if (col === null) return '';
   const table = { sentadilla: [20, 8, 10], bisagra: [20, 8, 10], empujeH: [20, 6, 8], tironH: [20, 6, 8], empujeV: [15, 4, 6], unaPierna: [0, 4, 8] };
-  const kg = (table[p] ?? [15, 3, 6])[col];
+  const mark = marks?.[p];
+  if (Number(mark?.kg) > 0 && Number(mark?.reps) > 0) { const kg = fromMark(ex, mark, reps, col); return careful ? Math.max(1, round(kg * 0.8, stepOf(kg))) : kg; }
+  const more = careful ? 1 : { intermedio: 1.25, avanzado: 1.75 }[level] ?? 1, plain = (table[p] ?? [15, 3, 6])[col];
+  const kg = more > 1 ? round(plain * more, col ? 1 : 2.5) : plain;
   return careful && col ? Math.max(1, kg - (kg > 6 ? 2 : 1)) : kg;
 }
 
