@@ -37,6 +37,7 @@ export function split(days, level) {
     : [L('Cuerpo entero', FULL[0]), L('Tren superior', UPPER[0]), L('Tren inferior', LOWER[0])];
   const four = [L('Superior A', UPPER[0]), L('Inferior A', LOWER[0]), L('Superior B', UPPER[1]), L('Inferior B', LOWER[1])];
   if (days === 4 || level === 'principiante') return four;
+  if (days >= 6) return [L('Empuje A', PUSH), L('Tirón A', PULL), L('Pierna A', LOWER[0]), L('Empuje B', PUSH), L('Tirón B', PULL), L('Pierna B', LOWER[1])];
   return [L('Empuje', PUSH), L('Tirón', PULL), L('Pierna', LOWER[0]), L('Superior', UPPER[1]), L('Inferior', LOWER[1])];
 }
 
@@ -84,7 +85,7 @@ function balance(days, exercises, [low, high], cap, most) {
 }
 
 /** exercises: mapa clave -> ejercicio. Devuelve los días y los movimientos que no se pueden hacer con el material. */
-export function generate({ exercises, owned, goal = 'musculo', level = 'principiante', days = 3, minutes = 45, zones = [], age = 0 }) {
+export function generate({ exercises, owned, goal = 'musculo', level = 'principiante', days = 3, minutes = 45, zones = [], age = 0, variant = 0 }) {
   const [count, base] = sizeFor(minutes);
   const older = Number(age) >= 65, avoid = new Set((zones ?? []).flatMap(z => SKIP[z] ?? []));
   const sets = level === 'avanzado' && minutes >= 60 && !older ? 4 : base;
@@ -97,7 +98,7 @@ export function generate({ exercises, owned, goal = 'musculo', level = 'principi
       const options = PATTERNS[pattern].filter(k => usable(k) && !used.has(k));
       if (!options.length) { missing.add(pattern); continue; }
       // En días alternos se toma la segunda opción para repartir variantes.
-      const key = options[Math.min(d >= 2 ? 1 : 0, options.length - 1)];
+      const key = options[variant ? ((d >= 2 ? 1 : 0) + variant) % options.length : Math.min(d >= 2 ? 1 : 0, options.length - 1)];
       used.add(key);
       items.push({ key, sets, ...prescription(key, pattern, goal, level) });
       // Con poco tiempo, empuje y tirón seguidos van en pareja.

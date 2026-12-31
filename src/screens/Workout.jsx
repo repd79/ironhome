@@ -6,6 +6,7 @@ import { afterSet, buildItem, doneSets, groupOf, removeAt, swapItem } from '../l
 import { beep } from '../lib/beep.js';
 import { LEFT, patternOf, retest, warmups } from '../lib/progression.mjs';
 import { PATTERNS, prescription } from '../lib/generator.mjs';
+import { stepTo, weightsFor } from '../lib/plates.mjs';
 import { canDo } from '../lib/equipment.mjs';
 
 const TYPES = [undefined, 'C', 'F', 'B'];
@@ -58,13 +59,17 @@ export default function Workout({ session, setSession, exercises, history, profi
   const [from, to] = item ? groupOf(session.items, i) : [0, 0];
   const mates = session.items.slice(from, to + 1).filter(x => x !== item).map(x => exercises[x.key]?.name);
   const warm = item && !session.rehab && item.unit !== 's' && !item.sets.some(s => s.done || s.type === 'C') ? warmups(item.sets[0].kg, item.target) : [];
+  const weights = ex && !session.rehab ? weightsFor(ex, profile.gear) : null;
+  const current = Number((item?.sets.find(s => !s.done && s.type !== 'C') ?? item?.sets.at(-1))?.kg) || 0;
+  const mount = weights?.get(current);
+  const shift = by => { const kg = String(stepTo(current, weights, by)); patchItem({ sets: item.sets.map(s => (s.done || s.type === 'C' ? s : { ...s, kg })) }); };
   const undoSession = message => { const before = session; undoable(message, () => setSession(before)); };
 
   const similar = ex ? (PATTERNS[patternOf(ex.key)] ?? []).filter(k => k !== ex.key && exercises[k] && canDo(exercises[k], profile.owned)) : [];
   const pick = key => {
-    if (picker === 'cambiar') setSession(s => swapItem(s, i, exercises[key], history));
+    if (picker === 'cambiar') setSession(s => swapItem(s, i, exercises[key], history, profile.gear));
     else {
-      setSession(s => ({ ...s, changed: true, items: [...s.items, buildItem(exercises[key], { sets: 3, ...prescription(key, patternOf(key), profile.goal, profile.level) }, history, s.rehab, { deload: s.deload })] }));
+      setSession(s => ({ ...s, changed: true, items: [...s.items, buildItem(exercises[key], { sets: 3, ...prescription(key, patternOf(key), profile.goal, profile.level) }, history, s.rehab, { deload: s.deload, gear: profile.gear })] }));
       setIndex(session.items.length);
     }
     setPicker(null);
@@ -96,6 +101,9 @@ export default function Workout({ session, setSession, exercises, history, profi
               </div>
             ))}
           </div>
+          {weights && <div className="row mount"><button aria-label="Bajar al peso anterior" onClick={() => shift(-1)}>−</button>
+            <span>{mount ? (mount.length ? `Por lado: ${mount.map(n => String(n).replace('.', ',')).join(' + ')}` : 'Sin discos') : weights.has(current) ? 'Mancuerna tuya' : 'Ese peso no lo puedes montar'}</span>
+            <button aria-label="Subir al peso siguiente" onClick={() => shift(1)}>+</button></div>}
           <p className="muted">Toca el número: C calentamiento, F al fallo, B bajada de peso.</p>
           {testing && <section className="card accent" role="group" aria-label="Serie de prueba"><b>¿Cuántas más podrías haber hecho?</b>
             <div className="chips wrap">{LEFT.map(([v, t]) => <button key={v} onClick={() => answer(v)}>{t}</button>)}</div></section>}

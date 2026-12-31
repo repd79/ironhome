@@ -50,10 +50,10 @@ export const Chips = ({ options, value, onChange, label, wrap }) => (
   </div>
 );
 
-/** Número que se puede vaciar mientras se escribe; se valida al salir. */
+/** Número que se puede vaciar mientras se escribe. Lo válido se guarda al momento, por si se sale con el botón atrás. */
 export function NumInput({ value, min, max, onChange }) {
   const [text, setText] = useState(null);
-  return <input inputMode="numeric" value={text ?? value} onFocus={e => { setText(String(value)); e.target.select(); }} onChange={e => setText(e.target.value.replace(/\D/g, ''))}
+  return <input inputMode="numeric" value={text ?? value} onFocus={e => { setText(String(value)); e.target.select(); }} onChange={e => { const t = e.target.value.replace(/\D/g, ''); setText(t); if (t && Number(t) >= min && Number(t) <= max) onChange(Number(t)); }}
     onBlur={() => { if (text) onChange(Math.min(max, Math.max(min, Number(text)))); setText(null); }} />;
 }
 

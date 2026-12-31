@@ -7,7 +7,7 @@ import { exportData, importData, KEYS, PREFIX } from '../lib/store.js';
 
 const BackupFile = registerPlugin('BackupFile');
 
-export default function Settings({ onClose, onSetup, history, exercises }) {
+export default function Settings({ onClose, onSetup, onGear, history, exercises }) {
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(null);
   const [wipe, setWipe] = useState(false);
@@ -42,6 +42,7 @@ export default function Settings({ onClose, onSetup, history, exercises }) {
     <Page title="Ajustes" onClose={onClose}>
       <main>
         <button className="wide" onClick={onSetup}>Mi material, objetivo y datos</button>
+        <button className="wide" onClick={onGear}>Lugares, discos y mancuernas</button>
         <button className="wide" onClick={() => setInfo(true)}>Recomendaciones y fuentes</button>
         <button className="wide" onClick={() => setLoads(true)}>Carga en las articulaciones</button>
         <h3>Copia de seguridad</h3>

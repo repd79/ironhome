@@ -3,7 +3,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 const post = (frame, message) => frame.contentWindow.postMessage({ app: 1, ...message }, window.location.origin);
 
 /** Visor 3D propio (public/visor): por fuera, músculos, esqueleto y carga. */
-export function Viewer({ exercise, className = 'viewer', joints = null, onLayer }) {
+/** Los ejercicios propios usan la animación del original. */
+const model = k => k.split('~')[0];
+
+export function Viewer({ exercise: key, className = 'viewer', joints = null, onLayer }) {
+  const exercise = model(key);
   const frame = useRef(null);
   const tell = useRef(onLayer);
   tell.current = onLayer;
@@ -69,13 +73,14 @@ export function usePostures(keys) {
   const [found, setFound] = useState({});
   const id = keys.join();
   useEffect(() => {
-    const stops = (id ? id.split(',') : []).map(k => ask(`posturas:${k}`, f => setFound(old => ({ ...old, [k]: f })), true));
+    const stops = (id ? id.split(',') : []).map(k => ask(`posturas:${model(k)}`, f => setFound(old => ({ ...old, [k]: f })), true));
     return () => stops.forEach(f => f());
   }, [id]);
   return found;
 }
 
-export function Thumb({ exercise }) {
+export function Thumb({ exercise: key }) {
+  const exercise = model(key);
   const box = useRef(null);
   const [url, setUrl] = useState(null);
   const show = useCallback(u => setUrl(u), []);

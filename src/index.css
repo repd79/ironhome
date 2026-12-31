@@ -74,3 +74,5 @@ small { display: block; color: var(--muted); }
 summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; font-weight: 650; } summary::before { content: '+ '; white-space: pre; color: var(--accent); }
 .set .type { padding: 0; min-width: 0; } .set input, .set button { min-width: 0; padding-left: 4px; padding-right: 4px; }
 .clock { display: grid; gap: 12px; text-align: center; padding-top: 6vh; } .clock > b { font-size: 112px; line-height: 1; font-stretch: 75%; font-weight: 850; font-variant-numeric: tabular-nums; } .clock .row { justify-content: center; }
+.mount { justify-content: space-between; } .mount button { width: 56px; font-size: 22px; padding: 0; } .mount span { flex: 1; text-align: center; }
+.curve { width: 100%; background: var(--card); border-radius: 20px; } .item > span { flex: 1; }

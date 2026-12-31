@@ -223,3 +223,60 @@ test('volumen semanal: el pecho llega al mínimo y ningún ejercicio pasa de 5 s
     assert.ok(plan.every(d => d.items.every(i => i.sets >= 2 && i.sets <= 5)));
   }
 });
+
+import { fit, stepTo, weightsFor } from '../src/lib/plates.mjs';
+import { patchPlace, withPlace } from '../src/lib/places.mjs';
+import { curve, oneRep, recovery } from '../src/lib/strength.mjs';
+import { KINDS, circuit } from '../src/lib/circuit.mjs';
+import { clockRecord } from '../src/lib/timer.mjs';
+
+const gear = { bar: 10, plates: { 10: 2, 5: 4, 2.5: 2, 1.25: 3 }, dumbbells: [4, 6, 10], loadable: false, handle: 2 };
+test('discos: solo pesos montables, con su reparto por lado', () => {
+  const w = weightsFor(exercises.press_banca, gear);
+  assert.deepEqual(w.get(35), [10, 2.5]);
+  assert.equal(Math.max(...w.keys()), 10 + 2 * (10 + 10 + 2.5 + 1.25));
+  for (const [kg, side] of w) assert.equal(kg, 10 + 2 * side.reduce((a, b) => a + b, 0));
+  assert.equal(weightsFor(exercises.press_banca, { ...gear, plates: {} }), null);
+  assert.deepEqual([...weightsFor(exercises.curl, gear).keys()], [4, 6, 10]);
+  assert.equal(weightsFor(exercises.curl, { ...gear, loadable: true }).get(12)[0], 5);
+  assert.deepEqual([fit(41.5, 40, w).kg, fit(7, 6, weightsFor(exercises.curl, gear)), fit(3, 0, weightsFor(exercises.curl, gear)).kg, stepTo(10, w, 1)], [42.5, { kg: 6, next: 10 }, 4, 12.5]);
+  const up = startSession({ day, exercises, history: [past(3, 40, 12)], gear }).items[0];
+  assert.equal(up.sets[0].kg, '42.5');
+});
+
+test('lugares: el activo manda y en otro sitio se busca un sustituto', () => {
+  const p = patchPlace({ owned: ['Barbell'], gear: null }, {});
+  const two = { ...p, place: 1, places: [...p.places, { name: 'Gym', owned: ['Dumbbell', 'Bench'], gear }] };
+  assert.deepEqual(withPlace(two).owned, ['Dumbbell', 'Bench']);
+  assert.deepEqual(patchPlace(two, { owned: [] }).places.map(x => x.owned), [['Barbell'], []]);
+  const s = startSession({ day, exercises, history: [], owned: ['Dumbbell', 'Bench'] });
+  assert.equal(s.items[0].key, 'press_banca_manc');
+  assert.equal(day.items[0].key, 'press_banca');
+});
+
+test('fuerza estimada y recuperación', () => {
+  assert.equal(oneRep({ kg: 90, reps: 10 }), 120);
+  assert.equal(oneRep({ kg: 90, reps: 20 }), 0);
+  assert.deepEqual(curve([past(1, 45, 10), past(4, 40, 10)], 'press_banca').map(p => p.rm), [53.5, 60]);
+  const r = Object.fromEntries(recovery([past(1, 40, 10)], exercises));
+  assert.ok(r.Pectoral > 50 && r.Pectoral < 80);
+  assert.deepEqual(recovery([past(4, 40, 10)], exercises), []);
+});
+
+test('circuitos con cualquier material, y principiantes con 50 repeticiones como mucho', () => {
+  for (const preset of Object.values(PRESETS)) for (const kind of Object.keys(KINDS)) for (const variant of [0, 1, 2]) {
+    const d = circuit({ exercises, owned: preset.items, kind, minutes: 20, level: 'principiante', variant });
+    assert.ok(d.items.length >= 3 && d.items.every(i => canDo(exercises[i.key], preset.items)), `${preset.name} ${kind}`);
+    if (kind === 'crossfit') assert.ok(d.items.every(i => i.sets * i.reps[1] <= 50));
+  }
+  const wod = { name: 'HIIT', mode: 'hiit', minutes: 10, items: [1, 2, 3].map(n => ({ key: `k${n}`, unit: 's', reps: [30, 30] })) };
+  assert.deepEqual(clockRecord(wod, { startedAt: 1, rounds: 0, elapsed: 610 }).items.map(i => i.sets.length), [4, 3, 3]);
+  assert.deepEqual(clockRecord(wod, { startedAt: 1, rounds: 0, elapsed: 75 }).items.map(i => i.sets.length), [1]);
+  assert.equal(clock('hiit', 10, 45).on, false);
+});
+
+test('otra combinación cambia ejercicios y respeta el material', () => {
+  const o = PRESETS.basico.items, a = generate({ exercises, owned: o }), b = generate({ exercises, owned: o, variant: 1 });
+  assert.notDeepEqual(a.days.map(d => d.items.map(i => i.key)), b.days.map(d => d.items.map(i => i.key)));
+  assert.ok(b.days.every(d => d.items.every(i => canDo(exercises[i.key], o)) && new Set(d.items.map(i => i.key)).size === d.items.length));
+});

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Sheet, date } from '../ui.jsx';
+import { Chips, Sheet, date } from '../ui.jsx';
 import { deloadDue } from '../lib/progression.mjs';
 import { doneSets, isStale } from '../lib/session.mjs';
 
-export default function Today({ plan, exercises, session, history, blocked, level, onStart, onTimer, onResume, onSaveSession, onDiscard, onSetup }) {
+export default function Today({ plan, exercises, session, history, blocked, level, places, onPlace, onCircuits, onStart, onTimer, onResume, onSaveSession, onDiscard, onSetup }) {
   const [pick, setPick] = useState(false);
   const days = plan.days;
   const day = days[plan.next % Math.max(1, days.length)];
@@ -12,6 +12,7 @@ export default function Today({ plan, exercises, session, history, blocked, leve
   return (
     <main>
       <h1>Hoy</h1>
+      {places?.list.length > 1 && !session && <Chips label="Dónde entrenas hoy" value={places.at} onChange={onPlace} options={places.list.map((x, i) => [i, x.name])} />}
       {session && (
         <section className="card accent">
           <h2>{isStale(session) ? `Quedó a medias el ${date(session.startedAt)}` : 'Entreno en curso'}</h2>
@@ -41,6 +42,7 @@ export default function Today({ plan, exercises, session, history, blocked, leve
         </section>
       )}
       {!session && <button className="wide" onClick={() => onStart(null)}>Entreno libre</button>}
+      {!session && <button className="wide" onClick={onCircuits}>Circuito, HIIT o CrossFit</button>}
       <button className="wide" onClick={onTimer}>Cronómetro (AMRAP, EMOM, Tabata)</button>
       <p className="muted">{week === 1 ? '1 entreno' : `${week} entrenos`} en los últimos 7 días.</p>
       {pick && (

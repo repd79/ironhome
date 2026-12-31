@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Chips, Page } from '../ui.jsx';
+import { Chips, Page, Sheet } from '../ui.jsx';
 import { Thumb } from '../viewer.jsx';
 import LoadView from './LoadView.jsx';
 import { matches } from '../lib/search.mjs';
@@ -39,16 +39,27 @@ export function ExerciseList({ exercises, owned, favorites, onPick, onInfo, acti
   );
 }
 
-export function ExerciseDetail({ exercise: e, exercises, mass, zones = [], favorite, onFavorite, onAdd, addLabel, onClose }) {
+export function ExerciseDetail({ exercise: e, exercises, mass, zones = [], favorite, onFavorite, onAdd, onCopy, onDelete, addLabel, onClose }) {
+  const [naming, setNaming] = useState(null);
   return (
     <Page title={e.name} onClose={onClose} actions={<button className="icon" aria-pressed={favorite} aria-label="Favorito" onClick={onFavorite}>{favorite ? '♥' : '♡'}</button>}>
       <main>
         <LoadView key={e.key} exercise={e} exercises={exercises} mass={mass} />
         <h1>{e.name}</h1>
-        {zones.filter(z => SKIP[z]?.includes(e.key)).map(z => <p className="warn" key={z}>Carga bastante esta zona que te molesta: {ZONES[z].toLowerCase()}. Mejor elige otro.</p>)}
+        {zones.filter(z => SKIP[z]?.includes(e.key.split('~')[0])).map(z => <p className="warn" key={z}>Carga bastante esta zona que te molesta: {ZONES[z].toLowerCase()}. Mejor elige otro.</p>)}
         <p className="muted">{e.equipment.map(q => EQUIPMENT[q] ?? 'Peso corporal').join(' · ')}</p>
         <div className="muscles"><p><small className="dot">Principales</small><b>{e.muscles}</b></p>{e.assistants && <p><small className="dot second">Secundarios</small><b>{e.assistants}</b></p>}</div>
         <p>{e.text}</p>
+        {e.custom && <p className="muted">Ejercicio tuyo. La animación y la carga son las de: {exercises[e.key.split('~')[0]]?.name}.</p>}
+        {onCopy && <button className="wide" onClick={() => setNaming({ name: '', text: '' })}>Crear uno mío a partir de este</button>}
+        {e.custom && onDelete && <button className="wide danger" onClick={onDelete}>Borrar mi ejercicio</button>}
+        {naming && <Sheet title="Mi ejercicio" onClose={() => setNaming(null)}>
+          <label className="field">Nombre<input autoFocus maxLength={60} value={naming.name} onChange={x => setNaming({ ...naming, name: x.target.value })} /></label>
+          <label className="field">Cómo lo haces (opcional)<textarea maxLength={500} value={naming.text} onChange={x => setNaming({ ...naming, text: x.target.value })} /></label>
+          <p className="muted">Copia el material, los músculos y la animación.</p>
+          <button className="primary" disabled={!naming.name.trim()} onClick={() => { onCopy(naming); setNaming(null); }}>Crear</button>
+          <button onClick={() => setNaming(null)}>Cancelar</button>
+        </Sheet>}
       </main>
       {onAdd && <footer className="foot"><button className="primary" onClick={onAdd}>+ {addLabel}</button></footer>}
     </Page>

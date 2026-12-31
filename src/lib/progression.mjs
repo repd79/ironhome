@@ -1,6 +1,6 @@
 import { PATTERNS } from './generator.mjs';
 
-export const patternOf = key => Object.keys(PATTERNS).find(p => PATTERNS[p].includes(key));
+export const patternOf = key => Object.keys(PATTERNS).find(p => PATTERNS[p].includes(key.split('~')[0]));
 const LEGS = ['sentadilla', 'bisagra', 'unaPierna', 'gemelo'];
 const round = (kg, step) => Math.max(0, Math.round(kg / step) * step);
 

@@ -1,22 +1,35 @@
-import { firstWeight, pauseSets, suggest, lastEntry } from './progression.mjs';
+import { fit, weightsFor } from './plates.mjs';
+import { canDo } from './equipment.mjs';
+import { PATTERNS } from './generator.mjs';
+import { patternOf, firstWeight, pauseSets, suggest, lastEntry } from './progression.mjs';
 
-export function buildItem(ex, plan, history, rehab = false, { careful = false, deload = false, now = Date.now() } = {}) {
+export function buildItem(ex, plan, history, rehab = false, { careful = false, deload = false, gear = null, now = Date.now() } = {}) {
   const last = lastEntry(history, ex.key);
   const hint = rehab ? null : suggest(history, ex.key, plan.reps, now);
   const normal = rehab ? '' : hint ? hint.kg : firstWeight(ex, careful);
   const kg = deload && normal !== '' ? Math.round(normal * 0.9 * 2) / 2 : normal;
+  const before = last ? Math.max(...last.sets.map(s => Number(s.kg) || 0)) : 0;
+  const full = kg !== '' && last?.sets.every(s => Number(s.reps) >= 20), near = fit(kg, before, rehab ? null : weightsFor(ex, gear));
   const count = rehab ? plan.sets : deload ? Math.ceil(plan.sets / 2) : last ? pauseSets((now - last.at) / 86400000, plan.sets) : plan.sets;
   return {
     key: ex.key, rest: plan.rest, target: plan.reps, unit: plan.unit ?? 'reps', note: plan.note ?? '', link: Boolean(plan.link), tested: Boolean(last) || rehab || deload || kg === '', prev: last?.sets.map(({ reps, kg: k }) => ({ reps, kg: k })) ?? [],
-    hint: deload ? 'Semana suave: la mitad de series y un 10 % menos.' : hint?.reason ?? (kg !== '' ? 'Peso de salida prudente: corrígelo según lo veas.' : ''), effort: null,
-    sets: Array.from({ length: count }, (_, i) => ({ reps: last?.sets[i]?.reps ?? plan.reps[0], kg: kg === '' ? '' : String(kg), done: false })),
+    hint: deload ? 'Semana suave: la mitad de series y un 10 % menos.' : near.reason ?? (near.next && !full ? `Tu siguiente peso es ${String(near.next).replace('.', ',')} kg, mucho salto: suma repeticiones, hasta 20.` : null) ?? hint?.reason ?? (kg !== '' ? 'Peso de salida prudente: corrígelo según lo veas.' : ''), effort: null,
+    sets: Array.from({ length: count }, (_, i) => ({ reps: last?.sets[i]?.reps ?? plan.reps[0], kg: kg === '' ? '' : String(full && near.next ? near.next : near.kg), done: false })),
   };
 }
 
 /** La sesión es una copia: la rutina no cambia hasta que se guarda y se pide. */
-export function startSession({ day, exercises, history, now = Date.now(), careful = false, deload = false }) {
+export function startSession({ day, exercises, history, now = Date.now(), careful = false, deload = false, gear = null, owned = null }) {
+  // En otro lugar, lo que no se puede hacer allí se cambia por algo parecido.
+  const used = new Set((day?.items ?? []).map(i => i.key));
+  const here = i => {
+    if (!owned || day.rehab || canDo(exercises[i.key], owned)) return i;
+    const key = (PATTERNS[patternOf(i.key)] ?? []).find(k => !used.has(k) && exercises[k] && canDo(exercises[k], owned));
+    if (key) used.add(key);
+    return key ? { ...i, key, note: `Hoy en lugar de ${exercises[i.key].name}, por el material.` } : null;
+  };
   return { id: `s${now}`, dayId: day?.id ?? null, name: day?.name ?? 'Entreno libre', startedAt: now, restEndsAt: null, changed: false, rehab: Boolean(day?.rehab), deload: deload && !day?.rehab,
-    items: (day?.items ?? []).filter(i => exercises[i.key]).map(i => buildItem(exercises[i.key], i, history, day.rehab, { careful, deload: deload && !day.rehab, now })) };
+    items: (day?.items ?? []).filter(i => exercises[i.key]).map(here).filter(Boolean).map(i => buildItem(exercises[i.key], i, history, day.rehab, { careful, deload: deload && !day.rehab, gear, now })) };
 }
 
 export const doneSets = session => session.items.reduce((n, i) => n + i.sets.filter(s => s.done && s.type !== 'C').length, 0);
@@ -27,10 +40,10 @@ export function finishSession(session, now = Date.now()) {
 }
 
 /** Cambia un ejercicio conservando lo ya hecho: las series hechas se quedan con el anterior. */
-export function swapItem(session, index, ex, history) {
+export function swapItem(session, index, ex, history, gear = null) {
   const old = session.items[index];
   const done = old.sets.filter(s => s.done);
-  const fresh = buildItem(ex, { sets: Math.max(1, old.sets.filter(s => s.type !== 'C').length - done.filter(s => s.type !== 'C').length), reps: old.target, rest: old.rest, unit: old.unit, link: old.link }, history, session.rehab);
+  const fresh = buildItem(ex, { sets: Math.max(1, old.sets.filter(s => s.type !== 'C').length - done.filter(s => s.type !== 'C').length), reps: old.target, rest: old.rest, unit: old.unit, link: old.link }, history, session.rehab, { gear, deload: session.deload });
   const items = [...session.items];
   items.splice(index, 1, ...(done.length ? [{ ...old, sets: done, link: false }, fresh] : [fresh]));
   return { ...session, items, changed: true };

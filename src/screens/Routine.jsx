@@ -8,7 +8,7 @@ import { prescription } from '../lib/generator.mjs';
 
 const newId = () => `d${Date.now()}${Math.floor(Math.random() * 1000)}`;
 
-export default function Routine({ plan, setPlan, exercises, profile, favorites, onInfo, onSetup }) {
+export default function Routine({ plan, setPlan, exercises, profile, favorites, onInfo, onSetup, onShuffle }) {
   const { undoable } = useUI();
   const [open, setOpen] = useState(plan.days[0]?.id);
   const [adding, setAdding] = useState(false);
@@ -62,6 +62,7 @@ export default function Routine({ plan, setPlan, exercises, profile, favorites, 
           <button className="danger" onClick={() => change({ ...plan, next: 0, days: plan.days.filter(d => d.id !== day.id) }, `Borrado: ${day.name}`)}>Borrar día</button>
         </div>
       </>}
+      {plan.days.length > 0 && profile.age && !profile.blocked && <button className="wide" onClick={onShuffle}>Otra combinación</button>}
       <button className="wide" onClick={() => (plan.days.length ? setConfirm(true) : onSetup())}>Generar rutina nueva</button>
       {confirm && (
         <Sheet title="¿Rehacer la rutina?" onClose={() => setConfirm(false)}>

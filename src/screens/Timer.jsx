@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Chips, Page } from '../ui.jsx';
-import { HELP, MODES, clock, mmss } from '../lib/timer.mjs';
+import { HELP, MODES, clock, clockRecord, mmss } from '../lib/timer.mjs';
 import { beep } from '../lib/beep.js';
 
-export default function Timer({ onClose }) {
-  const [mode, setMode] = useState('amrap');
-  const [minutes, setMinutes] = useState(10);
+export default function Timer({ wod, exercises, onSave, onClose }) {
+  const [mode, setMode] = useState(wod?.mode ?? 'amrap');
+  const [minutes, setMinutes] = useState(wod?.minutes ?? 10);
   const [start, setStart] = useState(null);
   const [paused, setPaused] = useState(null);
   const [rounds, setRounds] = useState(0);
@@ -33,20 +33,29 @@ export default function Timer({ onClose }) {
     <Page title="Cronómetro" onClose={onClose}>
       <main>
         {start === null ? <>
-          <Chips wrap label="Formato" value={mode} onChange={setMode} options={Object.entries(MODES)} />
-          <p>{HELP[mode]}</p>
-          {mode !== 'tabata' && <Chips label="Minutos" value={minutes} onChange={setMinutes} options={[5, 8, 10, 12, 15, 20].map(n => [n, `${n} min`])} />}
+          {wod ? <>
+            <h1>{wod.name} · {minutes} min</h1>
+            <ol>{wod.items.map(x => <li key={x.key}>{exercises[x.key].name}{mode === 'hiit' ? '' : `: ${x.reps[0]} ${x.unit === 's' ? 'segundos' : 'repeticiones'}`}</li>)}</ol>
+          </> : <>
+            <Chips wrap label="Formato" value={mode} onChange={setMode} options={Object.entries(MODES)} />
+            <p>{HELP[mode]}</p>
+          </>}
+          {!wod && mode !== 'tabata' && <Chips label="Minutos" value={minutes} onChange={setMinutes} options={[5, 8, 10, 12, 15, 20].map(n => [n, `${n} min`])} />}
           <button className="primary" onClick={() => { setNow(Date.now()); setStart(Date.now()); }}>Empezar</button>
           <p className="muted">Como mucho 3 días intensos por semana y no seguidos. Si empiezas o vuelves, dos semanas sin ir contra el reloj y no más de 50 repeticiones de un mismo movimiento.</p>
           <p className="warn">Orina muy oscura, hinchazón o un dolor muscular desproporcionado son una urgencia: llama al 112.</p>
         </> : <div className="clock">
           <p>{result || c.phase}</p>
           <b>{mmss(result && mode === 'fortime' ? Math.max(0, Math.floor(elapsed - 10)) : c.show)}</b>
-          {(mode === 'amrap' || mode === 'fortime') && <button className="wide" disabled={Boolean(result)} onClick={() => setRounds(rounds + 1)}>Rondas: {rounds} · sumar una</button>}
+          {wod && !result && (mode === 'hiit' ? <h2>{c.on ? '' : 'Ahora viene: '}{exercises[wod.items[(Math.max(c.round, 1) - 1 + (c.on || !c.round ? 0 : 1)) % wod.items.length].key].name}</h2>
+            : <ol className="muted">{wod.items.map(x => <li key={x.key}>{x.reps[0]}{x.unit === 's' ? ' s' : ''} {exercises[x.key].name}</li>)}</ol>)}
+          {(mode === 'amrap' || mode === 'fortime') && <button className="wide" disabled={Boolean(result) && !wod} onClick={() => setRounds(rounds + 1)}>Rondas: {rounds} · sumar una</button>}
           {!result && <div className="row">
             <button onClick={() => { if (paused === null) setPaused(Date.now()); else { setStart(start + Date.now() - paused); setNow(Date.now()); setPaused(null); } }}>{paused === null ? 'Pausa' : 'Seguir'}</button>
             {mode === 'fortime' && elapsed > 10 && <button onClick={() => { setPaused(paused ?? Date.now()); setResult('Terminado'); }}>He terminado</button>}
           </div>}
+          {wod && !result && elapsed > 40 && <button onClick={() => { setPaused(paused ?? Date.now()); setResult('Terminado antes'); }}>Terminar ya</button>}
+          {wod && result && <button className="primary" disabled={mode === 'amrap' && !rounds} onClick={() => onSave(clockRecord(wod, { startedAt: start, rounds, elapsed }))}>Guardar entreno</button>}
           <button onClick={reset}>{result ? 'Otra vez' : 'Parar'}</button>
         </div>}
       </main>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Chips, useBack } from '../ui.jsx';
-import { EQUIPMENT, PRESETS, canDo, imageOf } from '../lib/equipment.mjs';
+import { EquipGrid } from './Gear.jsx';
+import { PRESETS, canDo } from '../lib/equipment.mjs';
 import { ZONES, generate, screening } from '../lib/generator.mjs';
 
 export default function Onboarding({ exercises, initial, onDone, onSkip }) {
@@ -28,14 +29,7 @@ export default function Onboarding({ exercises, initial, onDone, onSkip }) {
           <h1>¿Con qué entrenas?</h1>
           <Chips label="Atajos" options={Object.entries(PRESETS).map(([k, v]) => [k, v.name])}
             value={Object.keys(PRESETS).find(k => String(PRESETS[k].items) === String(p.owned))} onChange={k => set({ owned: PRESETS[k].items })} />
-          <div className="equip">
-            {Object.entries(EQUIPMENT).map(([k, name]) => (
-              <button key={k} aria-pressed={p.owned.includes(k)} onClick={() => set({ owned: p.owned.includes(k) ? p.owned.filter(x => x !== k) : [...p.owned, k] })}>
-                {imageOf(k) ? <img src={`./equipo/${imageOf(k)}-on.webp`} alt="" /> : <i className="noimg" />}
-                <span>{name}</span>
-              </button>
-            ))}
-          </div>
+          <EquipGrid owned={p.owned} onChange={owned => set({ owned })} />
         </>}
         {step === 1 && <>
           <h1>Tu objetivo</h1>
@@ -43,8 +37,8 @@ export default function Onboarding({ exercises, initial, onDone, onSkip }) {
           <h3>Nivel</h3>
           <Chips label="Nivel" value={p.level} onChange={level => set({ level })} options={[['principiante', 'Menos de 6 meses'], ['intermedio', '6 meses a 2 años'], ['avanzado', 'Más de 2 años']]} />
           <h3>Días por semana</h3>
-          <Chips label="Días" value={p.days} onChange={days => set({ days })} options={[1, 2, 3, 4, 5].map(n => [n, String(n)])} />
-          {p.days === 5 && p.level === 'principiante' && <p className="muted">Con menos de 6 meses de práctica te preparo 4 días.</p>}
+          <Chips label="Días" value={p.days} onChange={days => set({ days })} options={[1, 2, 3, 4, 5, 6].map(n => [n, String(n)])} />
+          {p.days >= 5 && p.level === 'principiante' && <p className="muted">Con menos de 6 meses de práctica te preparo 4 días.</p>}
           {p.days >= 4 && p.level === 'principiante' && <p className="muted">La guía de la ACSM aconseja 2 o 3 días a quien empieza.</p>}
           <h3>Minutos por sesión</h3>
           <Chips label="Minutos" value={p.minutes} onChange={minutes => set({ minutes })} options={[20, 30, 45, 60].map(n => [n, `${n} min`])} />

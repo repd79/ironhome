@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Page, date, useUI } from '../ui.jsx';
 import { weeklySets } from '../lib/session.mjs';
+import { curve, recovery } from '../lib/strength.mjs';
 import { volumeFor } from '../lib/generator.mjs';
 
 function Detail({ session, exercises, onChange, onDelete, onSaveDay, onClose }) {
@@ -34,11 +35,37 @@ function Detail({ session, exercises, onChange, onDelete, onSaveDay, onClose }) 
   );
 }
 
+const num = n => String(n).replace('.', ',');
+
+function Curve({ exercise, name, history, onClose }) {
+  const points = curve(history, exercise).slice(-30), W = 320, H = 150;
+  const lo = Math.min(...points.map(p => p.rm)), hi = Math.max(...points.map(p => p.rm)), span = Math.max(hi - lo, 2.5);
+  const x = i => (points.length === 1 ? W / 2 : 10 + i * (W - 20) / (points.length - 1)), y = v => H - 15 - (v - lo) / span * (H - 30);
+  return (
+    <Page title={name} onClose={onClose}>
+      <main>
+        <h1>Fuerza estimada</h1>
+        {!points.length ? <p>Hacen falta series con peso y de 1 a 12 repeticiones.</p> : <>
+          <svg className="curve" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`De ${num(points[0].rm)} a ${num(points.at(-1).rm)} kg en ${points.length} entrenos`}>
+            <polyline points={points.map((p, i) => `${x(i)},${y(p.rm)}`).join(' ')} fill="none" stroke="var(--accent)" strokeWidth="3" strokeLinejoin="round" />
+            {points.map((p, i) => <circle key={i} cx={x(i)} cy={y(p.rm)} r="4" fill="var(--ink)" />)}
+          </svg>
+          <p>Última: <b>{num(points.at(-1).rm)} kg</b>. Mejor: <b>{num(hi)} kg</b>.</p>
+          {[...points].reverse().map((p, i) => <div className="rule" key={i}><span>{date(p.at)}</span><b>{num(p.kg)} kg</b><small>{num(p.rm)} kg estimados</small></div>)}
+        </>}
+        <p className="muted">Es lo máximo que levantarías una vez, calculado con la fórmula de Epley. No intentes comprobarlo sin experiencia ni ayuda.</p>
+      </main>
+    </Page>
+  );
+}
+
 export default function Progress({ history, setHistory, exercises, profile, onSaveDay }) {
   const { undoable } = useUI();
   const [open, setOpen] = useState(null);
   const muscles = weeklySets(history, exercises);
   const [low, high] = volumeFor(profile.goal, profile.level);
+  const [chart, setChart] = useState(null);
+  const tired = recovery(history, exercises);
   const max = muscles[0]?.[1] ?? 1;
   const best = {};
   for (const s of history) for (const item of s.items) for (const set of item.sets) if (set.kg > (best[item.key] ?? 0)) best[item.key] = set.kg;
@@ -52,15 +79,21 @@ export default function Progress({ history, setHistory, exercises, profile, onSa
         <p className="muted">Para tu objetivo y nivel, entre {low} y {high} {profile.goal === 'fuerza' ? 'por levantamiento principal' : 'por músculo grande'}.</p>
         {muscles.map(([m, n]) => <div className="meter" key={m}><span>{m}</span><i style={{ width: `${(n / max) * 100}%` }} /><b>{String(n).replace('.', ',')}</b></div>)}
       </section>}
+      {tired.length > 0 && <section className="card">
+        <h2>Recuperación</h2>
+        {tired.slice(0, 8).map(([m, v]) => <div className="meter" key={m}><span>{m}</span><i style={{ width: `${v}%`, background: v < 50 ? '#ff6a20' : v < 80 ? '#ffb23e' : '#4ec98a' }} /><b>{v}%</b></div>)}
+        <p className="muted">Estimación según las horas y las series. El resto está recuperado.</p>
+      </section>}
       {Object.keys(best).length > 0 && <section className="card">
         <h2>Tu máximo peso</h2>
-        {Object.entries(best).map(([k, kg]) => <p key={k}>{exercises[k]?.name ?? k}: <b>{String(kg).replace('.', ',')} kg</b></p>)}
+        {Object.entries(best).map(([k, kg]) => <button className="item" key={k} onClick={() => setChart(k)}><span>{exercises[k]?.name ?? 'Ejercicio borrado'}<small>Ver evolución</small></span><b>{num(kg)} kg</b></button>)}
       </section>}
       {history.map(s => (
         <button className="item" key={s.id} onClick={() => setOpen(s.id)}>
           <span><b>{s.name}</b><small>{date(s.finishedAt)} · {(n => `${n} ${n === 1 ? 'serie' : 'series'}`)(s.items.reduce((n, i) => n + i.sets.length, 0))}</small></span>
         </button>
       ))}
+      {chart && <Curve exercise={chart} name={exercises[chart]?.name ?? 'Ejercicio borrado'} history={history} onClose={() => setChart(null)} />}
       {current && <Detail session={current} exercises={exercises} onSaveDay={onSaveDay} onClose={() => setOpen(null)}
         onChange={next => setHistory(history.map(s => (s.id === next.id ? next : s)))}
         onDelete={() => { const before = history; undoable('Entreno borrado', () => setHistory(before)); setHistory(history.filter(s => s.id !== current.id)); }} />}
