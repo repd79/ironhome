@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Chips, NumInput, Page, Sheet, useUI } from '../ui.jsx';
+import { PRODUCTS, SHOPS, SHOP_SOURCE } from '../lib/products.mjs';
 import { AVOID, DIETS, FOODS, GOALS, MEALS, RECIPES, allowed, amount, nutrients, nutritionBlock, options, portion, serve, shoppingList, targets, weekCounts, weekPlan, weekProtein } from '../lib/nutrition.mjs';
 
 const DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -64,7 +65,7 @@ export default function Food({ food, setFood, profile, onWeight }) {
   const [open, setOpen] = useState(null); // { id, items, meal }
   const [swap, setSwap] = useState(null);
 
-  const create = p => { setFood({ profile: p, week: weekPlan(p, targets(p)), bought: [], people: food?.people ?? 1, shift: 0 }); onWeight(p.weight); setSetup(false); };
+  const create = p => { setFood({ profile: p, week: weekPlan(p, targets(p)), bought: [], people: food?.people ?? 1, shop: food?.shop ?? '', shift: 0 }); onWeight(p.weight); setSetup(false); };
   const setupPage = setup && <Setup initial={food?.profile} known={profile} onDone={create} onClose={() => setSetup(false)} />;
   const recipes = prefs => (
     <div>{RECIPES.filter(r => allowed(r, prefs)).map(r => {
@@ -113,13 +114,15 @@ export default function Food({ food, setFood, profile, onWeight }) {
         <p className="muted">Estimaciones para adultos sanos, con valores medios de cada alimento. No es una dieta médica: consulta a un médico o dietista-nutricionista antes de seguirla. Si en 2 o 3 semanas tu peso no va como quieres, cambia tus datos.</p>
       </>}
       {view === 'compra' && <>
-        <p className="muted">Para toda la semana. Son productos genéricos que suele haber en Mercadona, Lidl o Aldi. La app no consulta precios ni existencias.</p>
+        <p className="muted">Para toda la semana.</p>
+        <Chips wrap label="Dónde compras" value={food.shop ?? ''} onChange={shop => setFood({ ...food, shop })} options={[['', 'Cualquier súper'], ...SHOPS]} />
         <div className="row"><span>Personas</span><Chips label="Personas" value={food.people} onChange={people => setFood({ ...food, people })} options={[1, 2, 3, 4].map(n => [n, String(n)])} /></div>
         {list.map(([aisle, items]) => (
           <section key={aisle}><h3>{aisle}</h3>{items.map(([f, g]) => (
-            <label className={`check buy${food.bought.includes(f) ? ' got' : ''}`} key={f}><input type="checkbox" checked={food.bought.includes(f)} onChange={() => setFood({ ...food, bought: food.bought.includes(f) ? food.bought.filter(x => x !== f) : [...food.bought, f] })} /><span>{FOODS[f].name}</span><b>{amount(f, g)}</b></label>
+            <label className={`check buy${food.bought.includes(f) ? ' got' : ''}`} key={f}><input type="checkbox" checked={food.bought.includes(f)} onChange={() => setFood({ ...food, bought: food.bought.includes(f) ? food.bought.filter(x => x !== f) : [...food.bought, f] })} /><span>{FOODS[f].name}{PRODUCTS[f]?.[food.shop] && <small>{PRODUCTS[f][food.shop]}</small>}</span><b>{amount(f, g)}</b></label>
           ))}</section>
         ))}
+        {food.shop && <p className="muted">{food.shop === 'lidl' ? 'De Lidl hemos podido confirmar pocos productos. ' : ''}Vistos en diciembre de 2026 en: <a href={SHOP_SOURCE[food.shop][1]} target="_blank" rel="noreferrer">{SHOP_SOURCE[food.shop][0]}</a>. Pueden cambiar o no estar en tu tienda. La app no muestra precios ni tiene relación con el súper. Mira siempre la etiqueta, sobre todo si tienes alergia.</p>}
       </>}
       {view === 'recetas' && recipes(food.profile)}
       {setupPage}{detail}

@@ -291,3 +291,14 @@ test('una serie sin repeticiones no cuenta como récord', () => {
   const r = { ...past(0, 612, 0), startedAt: 0 };
   assert.equal(summary(r, [past(3, 40, 10)]).rows[0].record, false);
 });
+
+import { PRODUCTS, SHOPS, SHOP_SOURCE } from '../src/lib/products.mjs';
+import { FOODS as ALL } from '../src/lib/nutrition.mjs';
+test('los productos de cada súper son de alimentos y tiendas que existen, y sin precios', () => {
+  const ids = SHOPS.map(s => s[0]);
+  assert.deepEqual(Object.keys(SHOP_SOURCE).sort(), [...ids].sort());
+  for (const [food, by] of Object.entries(PRODUCTS)) {
+    assert.ok(ALL[food], food);
+    for (const [shop, name] of Object.entries(by)) assert.ok(ids.includes(shop) && !/€|euro/i.test(name), `${food} ${shop}`);
+  }
+});
