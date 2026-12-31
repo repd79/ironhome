@@ -1,6 +1,6 @@
 import { fit, weightsFor } from './plates.mjs';
 import { canDo } from './equipment.mjs';
-import { PATTERNS } from './generator.mjs';
+import { PATTERNS, TIMED, loadsZone, prescription } from './generator.mjs';
 import { patternOf, firstWeight, pauseSets, suggest, lastEntry } from './progression.mjs';
 
 export function buildItem(ex, plan, history, rehab = false, { careful = false, deload = false, gear = null, now = Date.now() } = {}) {
@@ -12,29 +12,48 @@ export function buildItem(ex, plan, history, rehab = false, { careful = false, d
   const full = kg !== '' && last?.sets.every(s => Number(s.reps) >= 20), near = fit(kg, before, rehab ? null : weightsFor(ex, gear));
   const count = rehab ? plan.sets : deload ? Math.ceil(plan.sets / 2) : last ? pauseSets((now - last.at) / 86400000, plan.sets) : plan.sets;
   return {
-    key: ex.key, rest: plan.rest, target: plan.reps, unit: plan.unit ?? 'reps', note: plan.note ?? '', link: Boolean(plan.link), tested: Boolean(last) || rehab || deload || kg === '', prev: last?.sets.map(({ reps, kg: k }) => ({ reps, kg: k })) ?? [],
+    key: ex.key, rest: plan.rest, target: plan.reps, unit: plan.unit ?? 'reps', note: plan.note ?? '', ...(plan.was ? { was: plan.was } : {}), link: Boolean(plan.link), tested: Boolean(last) || rehab || deload || kg === '', prev: last?.sets.map(({ reps, kg: k }) => ({ reps, kg: k })) ?? [],
     hint: deload ? 'Semana suave: la mitad de series y un 10 % menos.' : near.reason ?? (near.next && !full ? `Tu siguiente peso es ${String(near.next).replace('.', ',')} kg, mucho salto: suma repeticiones, hasta 20.` : null) ?? hint?.reason ?? (kg !== '' ? 'Peso de salida prudente: corrígelo según lo veas.' : ''), effort: null,
     sets: Array.from({ length: count }, (_, i) => ({ reps: last?.sets[i]?.reps ?? plan.reps[0], kg: kg === '' ? '' : String(full && near.next ? near.next : near.kg), done: false })),
   };
 }
 
-/** El día tal como se puede hacer con ese material: lo que no, se cambia por algo parecido o se queda en missing. */
-export function atPlace(day, exercises, owned = null) {
-  const list = (day?.items ?? []).filter(i => exercises[i.key]), used = new Set(list.map(i => i.key)), missing = [];
-  const items = list.map(i => {
-    if (!owned || day.rehab || canDo(exercises[i.key], owned)) return i;
-    const key = (PATTERNS[patternOf(i.key)] ?? []).find(k => !used.has(k) && exercises[k] && canDo(exercises[k], owned));
-    if (!key) { missing.push(i.key); return null; }
+/**
+ * El día adaptado al material de ese lugar (owned) y a las zonas que molestan (zones).
+ * Lo que no se puede hacer se cambia por algo parecido (changes) o se queda en missing.
+ */
+export function atPlace(day, exercises, owned = null, { zones = [], have = owned, goal, level } = {}) {
+  let items = (day?.items ?? []).filter(i => exercises[i.key]);
+  const used = new Set(items.map(i => i.key)), missing = [], changes = [];
+  if (day?.rehab) return { items, missing, changes };
+  const lacks = k => owned && !canDo(exercises[k], owned);
+  items = items.map(i => {
+    if (!lacks(i.key) && !loadsZone(i.key, zones)) return i;
+    const p = patternOf(i.key);
+    const key = (PATTERNS[p] ?? []).find(k => !used.has(k) && exercises[k] && (!have || canDo(exercises[k], have)) && !loadsZone(k, zones));
+    if (!key) { missing.push(i.key); return { ...i, out: true }; }
     used.add(key);
-    return { ...i, key, note: `Hoy en lugar de ${exercises[i.key].name}, por el material.` };
-  }).filter(Boolean);
-  return { items, missing };
+    changes.push([i.key, key]);
+    // De segundos a repeticiones, o al revés, las cifras del otro no valen.
+    const dose = TIMED.has(key) !== (i.unit === 's') ? { unit: undefined, ...prescription(key, p, goal, level) } : {};
+    return { ...i, ...dose, key, was: i, note: `Hoy en lugar de ${exercises[i.key].name}, por ${lacks(i.key) ? 'el material' : 'la molestia'}.` };
+  });
+  for (let n = items.length - 1; n >= 0; n--) if (items[n].out) items = removeAt(items, n);
+  return { items, missing, changes };
+}
+
+/** La rutina entera sin lo que más carga esas zonas, para guardarla así. */
+export function easeRoutine(days, exercises, zones, opts) {
+  const all = days.map(d => ({ d, r: atPlace(d, exercises, null, { ...opts, zones }) }));
+  return { changes: all.flatMap(x => x.r.changes), missing: all.flatMap(x => x.r.missing),
+    days: all.map(({ d, r }) => ({ ...d, items: r.items.map(({ was, note, ...i }) => (was ? { ...i, ...(was.note ? { note: was.note } : {}) } : { ...i, ...(note ? { note } : {}) })) })) };
 }
 
 /** La sesión es una copia: la rutina no cambia hasta que se guarda y se pide. */
-export function startSession({ day, exercises, history, now = Date.now(), careful = false, deload = false, gear = null, owned = null }) {
-  return { id: `s${now}`, dayId: day?.id ?? null, name: day?.name ?? 'Entreno libre', startedAt: now, restEndsAt: null, changed: false, rehab: Boolean(day?.rehab), circuit: Boolean(day?.circuit), ...(day?.section ? { section: day.section, phase: day.phase } : {}), deload: deload && !day?.rehab,
-    items: atPlace(day, exercises, owned).items.map(i => buildItem(exercises[i.key], i, history, day.rehab, { careful, deload: deload && !day.rehab, gear, now })) };
+export function startSession({ day, exercises, history, now = Date.now(), careful = false, deload = false, gear = null, owned = null, zones = [], have = owned, goal, level }) {
+  const here = atPlace(day, exercises, owned, { zones, have, goal, level });
+  return { id: `s${now}`, dayId: day?.id ?? null, name: day?.name ?? 'Entreno libre', startedAt: now, restEndsAt: null, changed: false, rehab: Boolean(day?.rehab), circuit: Boolean(day?.circuit), ...(here.missing.length ? { left: day.items.filter(i => here.missing.includes(i.key)) } : {}), ...(day?.section ? { section: day.section, phase: day.phase } : {}), deload: deload && !day?.rehab,
+    items: here.items.map(i => buildItem(exercises[i.key], i, history, day.rehab, { careful, deload: deload && !day.rehab, gear, now })) };
 }
 
 export const doneSets = session => session.items.reduce((n, i) => n + i.sets.filter(s => s.done && s.type !== 'C').length, 0);
@@ -54,17 +73,18 @@ export function swapItem(session, index, ex, history, gear = null) {
   return { ...session, items, changed: true };
 }
 
-/** Lleva a la rutina los cambios de ejercicios y número de series de la sesión. */
+/** Lleva a la rutina los cambios de la sesión, menos los que fueron solo por el lugar o la molestia de ese día. */
 export function applyToDay(day, session) {
   const items = [];
   for (const i of session.items) {
     const sets = i.sets.filter(s => s.type !== 'C').length;
     if (!sets) continue;
+    if (i.was) { if (!items.some(x => x.key === i.was.key)) items.push(i.was); continue; }
     const same = items.find(x => x.key === i.key);
     if (same) same.sets += sets;
     else items.push({ key: i.key, sets, reps: i.target, rest: i.rest, ...(i.link ? { link: true } : {}), ...(i.unit === 's' ? { unit: 's' } : {}), ...(i.note ? { note: i.note } : {}) });
   }
-  return { ...day, items };
+  return { ...day, items: [...items, ...(session.left ?? []).filter(x => !items.some(y => y.key === x.key))] };
 }
 
 export const isStale = (session, now = Date.now()) => new Date(session.startedAt).toDateString() !== new Date(now).toDateString();

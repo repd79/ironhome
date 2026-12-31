@@ -60,7 +60,8 @@ export default function Onboarding({ exercises, initial, hasPlan, onDone, onSkip
             ['clearance', 'Tengo permiso médico para hacer ejercicio']].map(([k, text]) => (
             <label key={k} className="check"><input type="checkbox" checked={Boolean(p[k])} onChange={e => set({ [k]: e.target.checked })} />{text}</label>
           ))}
-          <h3>¿Te molesta alguna zona?</h3>
+          <h3>¿Tienes alguna molestia crónica o de hace tiempo?</h3>
+          <p className="muted">Afecta a toda la rutina. Si un día te duele algo, lo dices ese día en «Hoy».</p>
           <Chips wrap label="Zona que molesta" value={p.zones ?? []} onChange={z => set({ zones: (p.zones ?? []).includes(z) ? p.zones.filter(x => x !== z) : [...(p.zones ?? []), z] })} options={Object.entries(ZONES)} />
           {p.zones?.length > 0 && <p className="muted">La rutina nueva evitará los ejercicios que más la cargan. Si el dolor es nuevo, punzante, con hinchazón u hormigueo, consulta antes.</p>}
           {p.frail && <p className="warn">Entrena con alguien delante o con supervisión, y con un apoyo cerca.</p>}

@@ -7,7 +7,7 @@ import { patchPlace, withPlace } from './lib/places.mjs';
 import { generate } from './lib/generator.mjs';
 import { useStored } from './lib/store.js';
 import { PRESETS } from './lib/equipment.mjs';
-import { applyToDay, finishSession, startSession, doneSets, summary } from './lib/session.mjs';
+import { applyToDay, easeRoutine, finishSession, startSession, doneSets, summary } from './lib/session.mjs';
 import Onboarding from './screens/Onboarding.jsx';
 import Today from './screens/Today.jsx';
 import Routine from './screens/Routine.jsx';
@@ -40,6 +40,9 @@ export default function App() {
   const [favorites, setFavorites] = useStored('favorites', []);
   const [food, setFood] = useStored('food', null);
   const [notes, setNotes] = useStored('notes', {});
+  // Lo que molesta hoy: las zonas caducan al acabar el día; el aviso médico, solo cuando la persona lo quita.
+  const [pain, setPain] = useStored('pain', null);
+  const [ease, setEase] = useState(null);
   const [recap, setRecap] = useState(null);
   const [section, setSection] = useState(null);
   const [tab, setTab] = useState('hoy');
@@ -85,11 +88,18 @@ export default function App() {
   if (!exercises) return <main className="splash"><h1>IRONHEIM</h1><p>Cargando…</p></main>;
 
   const user = { ...withPlace(profile ?? DEFAULTS), weight: profile?.weight || food?.profile?.weight || '' };
+  const sore = pain && new Date(pain.at).toDateString() === new Date().toDateString() ? pain.zones : [];
+  const stop = pain?.stop ? 'Con dolor en el pecho, ahogo, mareo o desmayo no entrenes. Si te pasa ahora, llama al 112. Si ya se te ha pasado, consulta a un médico antes de volver.' : null;
+  const blocked = stop ?? profile?.blocked ?? null;
+  // Para avisos y sugerencias cuentan las molestias de siempre y las de hoy.
+  const today = { ...user, zones: [...new Set([...(user.zones ?? []), ...sore])] };
   const start = (day, deload = false) => {
-    if (profile?.blocked) { setSection(null); setScreen(null); setTab('hoy'); notify(profile.blocked); return; }
+    if (blocked) { setSection(null); setScreen(null); setTab('hoy'); notify(blocked); return; }
     if (session) { setScreen('entreno'); return; }
+    const next = startSession({ day, exercises, history, deload, careful: Number(user.age) >= 65 || today.zones.length > 0, gear: user.gear, owned: user.places?.length > 1 ? user.owned : null, zones: sore, have: user.owned, goal: user.goal, level: user.level });
+    if (day?.items.length && !next.items.length) { notify('Con esa molestia no queda ningún ejercicio de este entreno.'); return; }
     setSection(null);
-    setSession(startSession({ day, exercises, history, deload, careful: Number(user.age) >= 65 || user.zones?.length > 0, gear: user.gear, owned: user.places?.length > 1 ? user.owned : null }));
+    setSession(next);
     setWod(null);
     setScreen('entreno');
   };
@@ -123,6 +133,10 @@ export default function App() {
       if (before.days.length) notify('Rutina nueva creada', () => setPlan(before));
     }
     setScreen(null);
+    if (!generated && !next.blocked && (next.zones ?? []).some(z => !(profile?.zones ?? []).includes(z))) {
+      const eased = easeRoutine(plan.days, exercises, next.zones, { have: next.owned, goal: next.goal, level: next.level });
+      if (eased.changes.length || eased.missing.length) setEase(eased);
+    }
     if (!generated && plan.days.length && !next.blocked) notify('Datos guardados');
     else setTab(generated && plan.days.length ? 'rutina' : 'hoy');
   };
@@ -175,7 +189,7 @@ export default function App() {
       ) : (
         <>
           <header className="bar top"><b className="logo">IRON<i>HEIM</i></b><button className="icon" aria-label="Ajustes" onClick={() => setScreen('ajustes')}>⚙</button></header>
-          {tab === 'hoy' && <Today plan={plan} exercises={exercises} session={session} history={history} blocked={profile?.blocked} level={user.level} onTimer={() => { setWod(null); setScreen('crono'); }} onCircuits={() => setScreen('circuitos')} owned={user.places?.length > 1 ? user.owned : null} places={{ list: user.places ?? [], at: user.place ?? 0 }} onPlace={place => setProfile(p => ({ ...p, place }))}
+          {tab === 'hoy' && <Today plan={plan} exercises={exercises} session={session} history={history} blocked={blocked} stop={Boolean(stop)} sore={sore} onPain={setPain} profile={user} level={user.level} onTimer={() => { setWod(null); setScreen('crono'); }} onCircuits={() => setScreen('circuitos')} owned={user.places?.length > 1 ? user.owned : null} places={{ list: user.places ?? [], at: user.place ?? 0 }} onPlace={place => setProfile(p => ({ ...p, place }))}
             onStart={start} onResume={() => setScreen('entreno')} onSaveSession={() => finish(false)} onDiscard={discard} onSetup={setup} />}
           {tab === 'rutina' && <Routine plan={plan} setPlan={setPlan} exercises={exercises} profile={user} favorites={favorites} onInfo={setInfo} onSetup={() => setScreen('rehacer')} onShuffle={shuffle} canOne={i => { const n = generate({ exercises: base, ...user }).days.length; return n === plan.days.length && i < n; }} />}
           {tab === 'ejercicios' && <main><h1>Ejercicios</h1><ExerciseList exercises={exercises} owned={user.owned} favorites={favorites} onInfo={setInfo}><SectionList onOpen={setSection} /><h3>Todos</h3></ExerciseList></main>}
@@ -184,15 +198,22 @@ export default function App() {
           <nav className="tabs">{TABS.map(([id, name]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{name}</button>)}</nav>
           {screen === 'ajustes' && <Settings history={history} exercises={exercises} onClose={() => setScreen(null)} onSetup={setup} onGear={() => setScreen('lugares')} />}
           {screen === 'lugares' && <Gear profile={profile ?? DEFAULTS} setProfile={setProfile} onClose={() => setScreen('ajustes')} />}
-          {screen === 'circuitos' && <Circuits exercises={exercises} profile={user} busy={Boolean(session)} onInfo={setInfo} onStart={start} onClock={w => { setWod(w); setScreen('crono'); }} onClose={() => setScreen(null)} />}
+          {screen === 'circuitos' && <Circuits exercises={exercises} profile={today} busy={Boolean(session)} onInfo={setInfo} onStart={start} onClock={w => { setWod(w); setScreen('crono'); }} onClose={() => setScreen(null)} />}
           {screen === 'crono' && <Timer wod={wod} exercises={exercises} onSave={saveClock} onClose={() => setScreen(wod ? 'circuitos' : null)} />}
-          {screen === 'entreno' && session && <Workout session={session} setSession={setSession} exercises={exercises} history={history} profile={user} favorites={favorites}
+          {screen === 'entreno' && session && <Workout session={session} setSession={setSession} exercises={exercises} history={history} profile={today} favorites={favorites}
             notes={notes} setNotes={setNotes} onInfo={setInfo} onMinimize={() => setScreen(null)} onFinish={finish} onDiscard={discard} />}
-          {section && <SectionPage key={section} id={section} exercises={exercises} owned={user.owned} busy={Boolean(session)} blocked={profile?.blocked} history={history} onInfo={setInfo} onStart={start} onClose={() => setSection(null)} />}
-          {info && <ExerciseDetail exercise={exercises[info]} exercises={exercises} mass={user.weight} zones={user.zones} onCopy={screen === 'entreno' ? null : copyExercise} onDelete={screen === 'entreno' ? null : dropExercise} addLabel={`Añadir a «${target?.name ?? 'Mi rutina'}»`} onAdd={screen === 'entreno' ? null : () => addToRoutine(info)} favorite={favorites.includes(info)} onClose={() => setInfo(null)}
+          {section && <SectionPage key={section} id={section} exercises={exercises} owned={user.owned} busy={Boolean(session)} blocked={blocked} history={history} onInfo={setInfo} onStart={start} onClose={() => setSection(null)} />}
+          {info && <ExerciseDetail exercise={exercises[info]} exercises={exercises} mass={user.weight} zones={today.zones} onCopy={screen === 'entreno' ? null : copyExercise} onDelete={screen === 'entreno' ? null : dropExercise} addLabel={`Añadir a «${target?.name ?? 'Mi rutina'}»`} onAdd={screen === 'entreno' ? null : () => addToRoutine(info)} favorite={favorites.includes(info)} onClose={() => setInfo(null)}
             onFavorite={() => setFavorites(f => (f.includes(info) ? f.filter(k => k !== info) : [...f, info]))} />}
         </>
       )}
+      {ease && <Sheet title="Tu rutina carga esa zona" onClose={() => setEase(null)}>
+        <p>Ya hemos guardado tu molestia. Estos ejercicios de tu rutina son de los que más la cargan:</p>
+        <ul>{[...new Map(ease.changes.map(c => [c.join(), c])).values()].map(([from, to]) => <li key={from + to}>{exercises[from].name} → <b>{exercises[to].name}</b></li>)}
+          {[...new Set(ease.missing)].map(k => <li key={k}>{exercises[k].name}: se quita, no hay otro parecido con tu material</li>)}</ul>
+        <button className="primary" onClick={() => { const before = plan; setPlan({ ...plan, days: ease.days }); setEase(null); notify('Rutina adaptada', () => setPlan(before)); }}>Cambiarlos</button>
+        <button onClick={() => setEase(null)}>Dejar la rutina como está</button>
+      </Sheet>}
       {recap && <Sheet title="Entreno guardado" onClose={() => setRecap(null)}>
         <p>{recap.name} · {recap.minutes} min · {recap.sets} {recap.sets === 1 ? 'serie' : 'series'}{recap.volume ? ` · ${recap.volume.toLocaleString('es-ES')} kg movidos` : ''}</p>
         {recap.rows.map((r, n) => <div className="rule" key={n}><span>{exercises[r.key]?.name}</span><b>{r.record ? 'Récord' : ''}</b><small>{r.text}</small></div>)}

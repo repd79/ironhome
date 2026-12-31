@@ -6,7 +6,7 @@ import { ExerciseList } from './Exercises.jsx';
 import { afterSet, buildItem, doneSets, groupOf, removeAt, swapItem } from '../lib/session.mjs';
 import { beep } from '../lib/beep.js';
 import { LEFT, patternOf, retest, warmups } from '../lib/progression.mjs';
-import { PATTERNS, prescription } from '../lib/generator.mjs';
+import { PATTERNS, loadsZone, prescription } from '../lib/generator.mjs';
 import { fitTest, stepTo, weightsFor } from '../lib/plates.mjs';
 import { canDo } from '../lib/equipment.mjs';
 
@@ -93,7 +93,7 @@ export default function Workout({ session, setSession, exercises, history, profi
   const shift = by => { const kg = String(stepTo(current, weights, by)); patchItem({ sets: item.sets.map(s => (s.done || s.type === 'C' ? s : { ...s, kg })) }); };
   const undoSession = message => { const before = session; undoable(message, () => setSession(before)); };
 
-  const similar = ex ? (PATTERNS[patternOf(ex.key)] ?? []).filter(k => k !== ex.key && exercises[k] && canDo(exercises[k], profile.owned)) : [];
+  const similar = ex ? (PATTERNS[patternOf(ex.key)] ?? []).filter(k => k !== ex.key && exercises[k] && canDo(exercises[k], profile.owned) && !loadsZone(k, profile.zones)) : [];
   const pick = key => {
     if (picker === 'cambiar') setSession(s => swapItem(s, i, exercises[key], history, profile.gear));
     else {

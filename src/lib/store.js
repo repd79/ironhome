@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 export const PREFIX = 'ironheim_v2_';
-export const KEYS = ['profile', 'plan', 'session', 'history', 'favorites', 'food', 'notes', 'custom'];
+export const KEYS = ['profile', 'plan', 'session', 'history', 'favorites', 'food', 'notes', 'custom', 'pain'];
 
 const read = (key, initial) => {
   try { const raw = localStorage.getItem(PREFIX + key); return raw === null ? initial : JSON.parse(raw) ?? initial; } catch { return initial; }

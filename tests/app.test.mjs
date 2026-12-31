@@ -322,9 +322,9 @@ test('pesos de mancuerna escritos de varias formas', () => {
 });
 test('Hoy dice qué no se puede hacer en ese lugar', () => {
   const d = { id: 'x', items: [{ key: 'press_banca', sets: 3, reps: [8, 12] }] };
-  assert.deepEqual(atPlace(d, exercises, null), { items: d.items, missing: [] });
+  assert.deepEqual(atPlace(d, exercises, null), { items: d.items, missing: [], changes: [] });
   const none = atPlace(d, { press_banca: exercises.press_banca }, []);
-  assert.deepEqual(none, { items: [], missing: ['press_banca'] });
+  assert.deepEqual(none, { items: [], missing: ['press_banca'], changes: [] });
 });
 
 import { stepsOf } from '../src/lib/steps.mjs';
@@ -345,4 +345,25 @@ test('la recuperación guarda su fase y no cambia el peso del entreno normal', (
   const r = finishSession(s);
   assert.deepEqual([r.rehab, r.section, r.phase], [true, 'x', 1]);
   assert.equal(lastOf([r, past(3, 40, 10)], 'press_banca').sets[0].kg, 40);
+});
+
+import { easeRoutine } from '../src/lib/session.mjs';
+test('la molestia de hoy cambia el entreno, no la rutina', () => {
+  const d = { id: 'x', name: 'A', items: [{ key: 'press_hombro', sets: 3, reps: [8, 12], rest: 90 }, { key: 'press_banca', sets: 3, reps: [8, 12], rest: 90, link: true }, { key: 'laterales', sets: 2, reps: [12, 15], rest: 60 }, { key: 'remo', sets: 3, reps: [8, 12], rest: 90 }] };
+  const have = PRESETS.todo.items, s = startSession({ day: d, exercises, history: [], zones: ['hombro'], have });
+  assert.ok(s.items.every(i => !SKIP.hombro.includes(i.key)));
+  assert.deepEqual(s.items.map(i => i.key), ['press_banca_manc', 'remo']);
+  assert.equal(s.items[0].link, false);
+  assert.match(s.items[0].note, /por la molestia/);
+  assert.deepEqual(applyToDay(d, s).items.map(i => i.key).sort(), d.items.map(i => i.key).sort());
+});
+test('una molestia crónica nueva adapta toda la rutina, con cualquier zona y material', () => {
+  for (const zone of Object.keys(SKIP)) for (const preset of Object.values(PRESETS)) {
+    const plan = generate({ exercises, owned: preset.items, days: 3 });
+    const e = easeRoutine(plan.days, exercises, [zone], { have: preset.items, goal: 'musculo', level: 'principiante' });
+    for (const x of e.days.flatMap(y => y.items)) {
+      assert.ok(!SKIP[zone].includes(x.key) && canDo(exercises[x.key], preset.items) && !x.was && !x.note, `${zone} ${x.key}`);
+      assert.equal(x.unit === 's', ['plancha', 'plancha_lateral', 'sent_pared'].includes(x.key), x.key);
+    }
+  }
 });

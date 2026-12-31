@@ -16,7 +16,7 @@ export const PATTERNS = {
   gemelo: ['gemelos', 'gemelos_kb', 'gemelo_sentado', 'gemelos_una'],
 };
 const COMPOUND = ['sentadilla', 'bisagra', 'empujeH', 'tironH', 'empujeV', 'tironV', 'unaPierna'];
-const TIMED = new Set(['plancha', 'plancha_lateral', 'sent_pared']);
+export const TIMED = new Set(['plancha', 'plancha_lateral', 'sent_pared']);
 
 // Días: cada uno es una lista de movimientos, por orden de importancia.
 const FULL = [
@@ -49,6 +49,8 @@ export const SKIP = {
   rodilla: ['sentadilla', 'sent_frontal', 'smith_sent', 'sent_pared', ...PATTERNS.unaPierna, 'jumping_jack', 'skipping', 'comba', 'comba_doble', 'burpee', 'salto_sent', 'salto_vertical', 'salto_rodillas', 'rebotes', 'salto_una', 'trx_salto', 'salto_cajon', 'salto_largo', 'multisalto', 'multisalto_una', 'patinador', 'salto_lado_una', 'sissy_goblet'],
   codo: ['dominadas_sup', 'curl_barra', 'frances', 'triceps_barra', 'flex_diamante', 'fondos_banco', 'curl_toalla'],
 };
+/** Ejercicios que más cargan esas zonas. */
+export const loadsZone = (key, zones) => (zones ?? []).some(z => SKIP[z]?.includes(key.split('~')[0]));
 /** Series por músculo grande y semana según objetivo y nivel. */
 export const VOLUME = { salud: [[4, 8], [6, 10], [8, 12]], musculo: [[8, 10], [10, 15], [14, 20]], fuerza: [[4, 6], [6, 10], [8, 15]], grasa: [[8, 10], [10, 15], [14, 20]] };
 export const volumeFor = (goal, level) => VOLUME[goal]?.[['principiante', 'intermedio', 'avanzado'].indexOf(level)] ?? VOLUME.musculo[0];
