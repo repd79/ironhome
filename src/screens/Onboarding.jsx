@@ -6,7 +6,7 @@ import { ZONES, generate, screening } from '../lib/generator.mjs';
 
 export default function Onboarding({ exercises, initial, hasPlan, onDone, onSkip }) {
   const [step, setStep] = useState(0);
-  const [p, setP] = useState(initial ?? { owned: PRESETS.cuerpo.items, level: 'principiante', goal: 'musculo', days: 3, minutes: 45, age: '', symptoms: false, condition: false, active: true, pregnant: false, clearance: false });
+  const [p, setP] = useState(initial ?? { owned: PRESETS.cuerpo.items, level: 'principiante', goal: 'musculo', days: 3, minutes: 45, age: '', symptoms: false, condition: false, active: false, pregnant: false, clearance: false });
   const set = patch => setP(old => ({ ...old, ...patch }));
   useBack(() => (step ? setStep(step - 1) : onSkip()));
   const count = Object.values(exercises).filter(e => canDo(e, p.owned)).length;

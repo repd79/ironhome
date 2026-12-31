@@ -33,14 +33,14 @@ export function atPlace(day, exercises, owned = null) {
 
 /** La sesión es una copia: la rutina no cambia hasta que se guarda y se pide. */
 export function startSession({ day, exercises, history, now = Date.now(), careful = false, deload = false, gear = null, owned = null }) {
-  return { id: `s${now}`, dayId: day?.id ?? null, name: day?.name ?? 'Entreno libre', startedAt: now, restEndsAt: null, changed: false, rehab: Boolean(day?.rehab), circuit: Boolean(day?.circuit), deload: deload && !day?.rehab,
+  return { id: `s${now}`, dayId: day?.id ?? null, name: day?.name ?? 'Entreno libre', startedAt: now, restEndsAt: null, changed: false, rehab: Boolean(day?.rehab), circuit: Boolean(day?.circuit), ...(day?.section ? { section: day.section, phase: day.phase } : {}), deload: deload && !day?.rehab,
     items: atPlace(day, exercises, owned).items.map(i => buildItem(exercises[i.key], i, history, day.rehab, { careful, deload: deload && !day.rehab, gear, now })) };
 }
 
 export const doneSets = session => session.items.reduce((n, i) => n + i.sets.filter(s => s.done && s.type !== 'C').length, 0);
 
 export function finishSession(session, now = Date.now()) {
-  return { id: session.id, dayId: session.dayId, name: session.name, startedAt: session.startedAt, finishedAt: now, ...(session.deload ? { deload: true } : {}),
+  return { id: session.id, dayId: session.dayId, name: session.name, startedAt: session.startedAt, finishedAt: now, ...(session.deload ? { deload: true } : {}), ...(session.rehab ? { rehab: true } : {}), ...(session.section ? { section: session.section, phase: session.phase } : {}),
     items: session.items.map(i => ({ key: i.key, effort: i.effort, unit: i.unit, sets: i.sets.filter(s => s.done && s.type !== 'C').map(({ reps, kg, type }) => ({ reps: Number(reps) || 0, kg: Number(kg) || 0, ...(type ? { type } : {}) })) })).filter(i => i.sets.length) };
 }
 
@@ -105,12 +105,12 @@ const top = sets => Math.max(0, ...sets.filter(s => s.reps > 0).map(s => s.kg));
 const reps = sets => sets.reduce((n, s) => n + s.reps, 0);
 
 /** Resumen al terminar: comparación con la vez anterior y récords de peso. */
-export function summary(record, history) {
+export function summary(record, history, exercises = {}) {
   return { minutes: Math.max(1, Math.round((record.finishedAt - record.startedAt) / 60000)), sets: record.items.reduce((n, i) => n + i.sets.length, 0),
-    volume: Math.round(record.items.reduce((n, i) => n + (i.unit === 's' ? 0 : i.sets.reduce((m, s) => m + s.kg * s.reps, 0)), 0)),
+    volume: Math.round(record.items.reduce((n, i) => n + (i.unit === 's' ? 0 : i.sets.reduce((m, s) => m + s.kg * s.reps * (exercises[i.key]?.pair ? 2 : 1), 0)), 0)),
     rows: record.items.map(i => {
       if (record.clock) return { key: i.key, record: false, text: i.sets.length === 1 ? '1 vez' : `${i.sets.length} veces` };
-      const past = history.flatMap(s => (s.clock ? [] : s.items.filter(x => x.key === i.key && x.sets.length && (x.unit === 's') === (i.unit === 's')))), prev = past[0], unit = i.unit === 's' ? 's' : 'reps';
+      const past = history.flatMap(s => (s.clock || Boolean(s.rehab) !== Boolean(record.rehab) ? [] : s.items.filter(x => x.key === i.key && x.sets.length && (x.unit === 's') === (i.unit === 's')))), prev = past[0], unit = i.unit === 's' ? 's' : 'reps';
       const kg = prev && top(i.sets) - top(prev.sets), n = prev && reps(i.sets) - reps(prev.sets);
       return { key: i.key, record: past.length > 0 && top(i.sets) > Math.max(...past.map(x => top(x.sets))),
         text: !prev ? 'Primera vez' : kg ? `${kg > 0 ? '+' : '−'}${String(Math.abs(kg)).replace('.', ',')} kg` : n ? `${n > 0 ? '+' : '−'}${Math.abs(n)} ${unit}` : 'Igual que la última vez' };

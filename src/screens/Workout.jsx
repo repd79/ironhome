@@ -117,21 +117,21 @@ export default function Workout({ session, setSession, exercises, history, profi
           {!session.circuit && mates.length > 0 && <p className="hot">Superserie con {mates.join(' y ')}. Descansas al acabar la vuelta.</p>}
           {item.note && <p>{item.note}</p>}
           <div className={bare ? 'sets bare-sets' : 'sets'}>
-            <div className="set head"><span>Serie</span><span>Antes</span><span>{ex.equipment.includes('Dumbbell') ? 'kg c/u' : 'kg'}</span><span>{item.unit === 's' ? 'Seg.' : 'Reps'}</span><span>Hecha</span></div>
+            <div className="set head"><span>Serie</span><span>Antes</span><span>{ex.pair ? 'kg cada una' : 'kg'}</span><span>{item.unit === 's' ? 'Seg.' : 'Reps'}</span><span>Hecha</span></div>
             {item.sets.map((s, k) => (
               <div className={`set${s.done ? ' on' : ''}`} key={k}>
                 <button className="type" aria-label={`Tipo de la serie ${k + 1}`} onClick={() => patchSet(k, { type: TYPES[(TYPES.indexOf(s.type) + 1) % 4] })}>{s.type ?? item.sets.slice(0, k + 1).filter(x => x.type !== 'C').length}</button>
                 <small>{(p => (p && s.type !== 'C' ? `${p.kg ? `${String(p.kg).replace('.', ',')}×` : ''}${p.reps}` : '–'))(item.prev?.[item.sets.slice(0, k).filter(x => x.type !== 'C').length])}</small>
                 <input aria-label={`Peso serie ${k + 1}`} inputMode="decimal" value={s.kg} onFocus={e => e.target.select()} onChange={e => setKg(k, e.target.value)} />
                 <input aria-label={`Repeticiones serie ${k + 1}`} inputMode="numeric" value={s.reps} onFocus={e => e.target.select()} onChange={e => patchSet(k, { reps: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
-                <button aria-pressed={s.done} aria-label={`Serie ${k + 1} hecha`} onClick={() => toggle(k)}>✓</button>
+                <button aria-pressed={s.done} aria-label={`Serie ${k + 1} hecha`} onClick={() => toggle(k)}>{s.done ? '✓' : ''}</button>
               </div>
             ))}
           </div>
           {weights && <div className="row mount"><button aria-label="Bajar al peso anterior" onClick={() => shift(-1)}>−</button>
             <span>{mount ? (mount.length ? `Por lado: ${mount.map(n => String(n).replace('.', ',')).join(' + ')}` : 'Sin discos') : weights.has(current) ? 'Mancuerna tuya' : 'Ese peso no lo puedes montar'}</span>
             <button aria-label="Subir al peso siguiente" onClick={() => shift(1)}>+</button></div>}
-          <p className="muted">Toca el número: C calentamiento, F al fallo, B bajada de peso.</p>
+          {!session.rehab && profile.level !== 'principiante' && <p className="muted">Toca el número de la serie para marcarla como C (calentamiento), F (hasta no poder más) o B (bajando el peso).</p>}
           <div className="row">
             {warm.length > 0 && <button onClick={() => patchItem({ sets: [...warm, ...item.sets] })}>+ Calentamiento</button>}
             <button onClick={() => patchItem({ sets: [...item.sets, { ...item.sets.at(-1), done: false }] })}>+ Serie</button>

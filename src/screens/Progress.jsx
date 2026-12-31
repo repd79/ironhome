@@ -27,7 +27,7 @@ function Detail({ session, exercises, onChange, onDelete, onSaveDay, onClose }) 
                 <span>{k + 1}</span>
                 <input aria-label="Peso en kg" inputMode="decimal" value={s.kg} onFocus={e => e.target.select()} onChange={e => { const v = e.target.value.replace(',', '.').replace(/[^\d.]/g, ''); if (!(Number(v) > 500)) edit(i, k, 'kg', v); }} />
                 <input aria-label={item.unit === 's' ? 'Segundos' : 'Repeticiones'} inputMode="numeric" value={s.reps} onFocus={e => e.target.select()} onChange={e => edit(i, k, 'reps', e.target.value.replace(/\D/g, '').slice(0, 3))} />
-                <span className="muted">{exercises[item.key]?.equipment.includes('Dumbbell') ? 'kg c/u' : 'kg'} · {item.unit === 's' ? 's' : 'reps'}</span>
+                <span className="muted">{exercises[item.key]?.pair ? 'kg cada una' : 'kg'} · {item.unit === 's' ? 's' : 'reps'}</span>
               </div>
             ))}
           </section>

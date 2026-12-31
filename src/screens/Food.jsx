@@ -10,8 +10,9 @@ const EMPTY = { goal: 'mantener', sex: 'mujer', age: '', height: '', weight: '',
 
 function Setup({ initial, known, onDone, onClose }) {
   const [p, setP] = useState({ ...EMPTY, ...initial, age: known?.age || initial?.age || '', weight: known?.weight || initial?.weight || '' });
+  const told = Boolean(known?.pregnant || known?.condition);
   const set = patch => setP(old => ({ ...old, ...patch }));
-  const num = { ...p, age: Number(p.age), height: Number(p.height), weight: Number(p.weight) };
+  const num = { ...p, age: Number(p.age), height: Number(p.height), weight: Number(p.weight), health: p.health || told };
   const valid = num.age >= 1 && num.age <= 110 && num.height >= 120 && num.height <= 230 && num.weight >= 30 && num.weight <= 300;
   const block = valid ? nutritionBlock(num) : null;
   const gaps = MEALS.filter(([m]) => !options(m, p).length).map(m => m[1].toLowerCase());
@@ -19,23 +20,24 @@ function Setup({ initial, known, onDone, onClose }) {
     <Page title="Mi plan de comidas" onClose={onClose}>
       <main>
         <h3>Objetivo</h3><Chips wrap label="Objetivo" value={p.goal} onChange={goal => set({ goal })} options={GOALS} />
-        {p.goal === 'fondo' && <label className="field">Minutos de fondo a la semana<NumInput value={p.endurance} min={0} max={2000} onChange={endurance => set({ endurance })} /></label>}
+        {p.goal === 'fondo' && <label className="field">Minutos de resistencia a la semana<NumInput value={p.endurance} min={0} max={2000} onChange={endurance => set({ endurance })} /></label>}
         <h3>Sobre ti</h3>
         <Chips label="Sexo para el cálculo" value={p.sex} onChange={sex => set({ sex })} options={[['mujer', 'Mujer'], ['hombre', 'Hombre']]} />
         <div className="nums three">{[['age', 'Edad'], ['height', 'Altura (cm)'], ['weight', 'Peso (kg)']].map(([k, t]) => (
           <label key={k}>{t}<input inputMode="decimal" value={p[k]} onChange={e => set({ [k]: e.target.value.replace(',', '.').replace(/[^\d.]/g, '') })} /></label>
         ))}</div>
-        <h3>Tu día a día{p.goal === 'fondo' ? ', sin contar el fondo' : ', con tus entrenos'}</h3>
+        <h3>Tu día a día{p.goal === 'fondo' ? ', sin contar la resistencia' : ', con tus entrenos'}</h3>
         <Chips wrap label="Actividad" value={p.activity} onChange={activity => set({ activity })} options={[[1.4, 'Sentado'], [1.6, 'Algo activo'], [1.8, 'Muy activo']]} />
         <h3>Cómo comes</h3><Chips wrap label="Dieta" value={p.diet} onChange={diet => set({ diet })} options={DIETS} />
         <h3>No puedo tomar</h3>
         <Chips wrap label="Evitar" value={p.avoid} onChange={v => set({ avoid: p.avoid.includes(v) ? p.avoid.filter(x => x !== v) : [...p.avoid, v] })} options={AVOID} />
         {p.avoid.length > 0 && <p className="muted">Filtra por ingredientes. Si tienes alergia o celiaquía, comprueba siempre la etiqueta y las trazas.</p>}
-        <label className="check"><input type="checkbox" checked={p.health} onChange={e => set({ health: e.target.checked })} />Estoy embarazada o dando el pecho, tengo diabetes, enfermedad del riñón o del hígado, o tengo o he tenido un trastorno alimentario</label>
+        <label className="check"><input type="checkbox" checked={p.health || told} disabled={told} onChange={e => set({ health: e.target.checked })} />Estoy embarazada o dando el pecho, tengo diabetes, enfermedad del riñón o del hígado, o tengo o he tenido un trastorno alimentario</label>
+        {told && <p className="muted">Está marcada por lo que respondiste en «Mi material, objetivo y datos».</p>}
         {block && <p className="warn">{block}</p>}
         {gaps.length > 0 && <p className="warn">Con esos filtros no hay recetas de: {gaps.join(', ')}. Ese hueco quedará vacío.</p>}
       </main>
-      <footer className="foot">{!valid && <p className="muted">Escribe tu edad, una altura entre 120 y 230 cm y un peso entre 30 y 300 kg.</p>}<button className="primary" disabled={!valid || Boolean(block)} onClick={() => onDone(num)}>Crear mi semana</button></footer>
+      <footer className="foot">{!valid && <p className="muted">Escribe tu edad, una altura entre 120 y 230 cm y un peso entre 30 y 300 kg.</p>}<button className="primary" disabled={!valid || Boolean(block)} onClick={() => onDone(num)}>{initial ? 'Guardar y rehacer la semana' : 'Crear mi semana'}</button></footer>
     </Page>
   );
 }
@@ -65,7 +67,7 @@ export default function Food({ food, setFood, profile, onWeight }) {
   const [open, setOpen] = useState(null); // { id, items, meal }
   const [swap, setSwap] = useState(null);
 
-  const create = p => { setFood({ profile: p, week: weekPlan(p, targets(p)), bought: [], people: food?.people ?? 1, shop: food?.shop ?? '', shift: 0 }); onWeight(p.weight); setSetup(false); };
+  const create = p => { if (food) { const before = food; undoable('Semana nueva', () => setFood(before)); } setFood({ profile: p, week: weekPlan(p, targets(p)), bought: [], people: food?.people ?? 1, shop: food?.shop ?? '', shift: 0 }); onWeight(p.weight); setSetup(false); };
   const setupPage = setup && <Setup initial={food?.profile} known={profile} onDone={create} onClose={() => setSetup(false)} />;
   const recipes = prefs => (
     <div>{RECIPES.filter(r => allowed(r, prefs)).map(r => {
@@ -74,6 +76,9 @@ export default function Food({ food, setFood, profile, onWeight }) {
     })}</div>
   );
   const detail = open && <Recipe r={recipe(open.id)} items={open.items} onClose={() => setOpen(null)} onSwap={open.meal ? () => { setSwap(open.meal); setOpen(null); } : null} />;
+
+  const risk = food && (profile?.pregnant || profile?.condition) ? nutritionBlock({ ...food.profile, health: true }) : null;
+  if (risk) return <main><h1>Comida</h1><p className="warn" role="alert">{risk}</p><h3>Recetas</h3>{recipes(food.profile)}{detail}</main>;
 
   if (!food) return (
     <main>
@@ -100,7 +105,7 @@ export default function Food({ food, setFood, profile, onWeight }) {
         <section className="card totals">
           {[['kcal', 'kcal', ''], ['protein', 'Proteína', ' g'], ['carbs', 'Hidratos', ' g'], ['fat', 'Grasa', ' g']].map(([k, t, u]) => <div key={k}><b>{sum(k)}{u}</b><small>{t}</small><small>meta {goal[k]}{u}</small></div>)}
         </section>
-        {protein < goal.protein * 0.85 && <p className="warn">Con tus filtros la semana da unos {protein} g de proteína al día, por debajo de la meta de {goal.protein} g. Añade a tus comidas más de lo que sí tomas: legumbre, tofu, huevo, lácteos, pescado o carne.</p>}
+        {protein < goal.protein * 0.85 && <p className="warn">{food.profile.avoid.length || food.profile.diet !== 'todo' ? 'Con lo que comes, la' : 'La'} semana se queda en unos {protein} g de proteína al día, y la meta son {goal.protein} g. Cambia alguna receta por otra con más proteína: al cambiarla, salen primero.</p>}
         {meals.map(({ m, name, r, s }) => r ? (
           <button className="item" key={m} onClick={() => setOpen({ id: r.id, items: s.items, meal: m })}><span><small className="hot">{name}</small><b>{r.name}</b><small>{r.min} min · {s.kcal} kcal · {s.protein} g proteína</small></span></button>
         ) : <p className="muted" key={m}>{name}: ninguna receta cumple tus filtros.</p>)}
@@ -118,9 +123,9 @@ export default function Food({ food, setFood, profile, onWeight }) {
         <Chips wrap label="Dónde compras" value={food.shop ?? ''} onChange={shop => setFood({ ...food, shop })} options={[['', 'Cualquier súper'], ...SHOPS]} />
         <div className="row"><span>Personas</span><Chips label="Personas" value={food.people} onChange={people => setFood({ ...food, people })} options={[1, 2, 3, 4].map(n => [n, String(n)])} /></div>
         {list.map(([aisle, items]) => (
-          <section key={aisle}><h3>{aisle}</h3>{items.map(([f, g]) => (
-            <label className={`check buy${food.bought.includes(f) ? ' got' : ''}`} key={f}><input type="checkbox" checked={food.bought.includes(f)} onChange={() => setFood({ ...food, bought: food.bought.includes(f) ? food.bought.filter(x => x !== f) : [...food.bought, f] })} /><span>{FOODS[f].name}{PRODUCTS[f]?.[food.shop] && <small>{PRODUCTS[f][food.shop]}</small>}</span><b>{amount(f, g)}</b></label>
-          ))}</section>
+          <section key={aisle}><h3>{aisle}</h3>{items.map(([f, g]) => { const had = food.had?.[f] ?? g, some = food.bought.includes(f), got = some && had >= g; return (
+            <label className={`check buy${got ? ' got' : ''}`} key={f}><input type="checkbox" checked={got} onChange={() => setFood({ ...food, had: { ...food.had, [f]: g }, bought: got ? food.bought.filter(x => x !== f) : [...food.bought.filter(x => x !== f), f] })} /><span>{FOODS[f].name}{PRODUCTS[f]?.[food.shop] && <small>{PRODUCTS[f][food.shop]}</small>}{some && !got && <small className="need">Ya tienes {amount(f, had)}; te faltan {amount(f, g - had)}</small>}</span><b>{amount(f, g)}</b></label>
+          ); })}</section>
         ))}
         {food.shop && <p className="muted">{food.shop === 'lidl' ? 'De Lidl hemos podido confirmar pocos productos. ' : ''}Vistos en diciembre de 2026 en: <a href={SHOP_SOURCE[food.shop][1]} target="_blank" rel="noreferrer">{SHOP_SOURCE[food.shop][0]}</a>. Pueden cambiar o no estar en tu tienda. La app no muestra precios ni tiene relación con el súper. Mira siempre la etiqueta, sobre todo si tienes alergia.</p>}
       </>}
@@ -128,9 +133,9 @@ export default function Food({ food, setFood, profile, onWeight }) {
       {setupPage}{detail}
       {swap && (
         <Sheet title="Cambiar por" onClose={() => setSwap(null)}>
-          {options(swap, food.profile).filter(r => r.id !== food.week[day][swap]).map(r => { const s = serve(r, swap, goal); return (
+          {options(swap, food.profile).filter(r => r.id !== food.week[day][swap]).map(r => ({ r, s: serve(r, swap, goal) })).sort((a, b) => b.s.protein - a.s.protein).map(({ r, s }) => (
             <button className="item" key={r.id} onClick={() => { setFood({ ...food, week: food.week.map((d, i) => (i === day ? { ...d, [swap]: r.id } : d)) }); setSwap(null); }}><span><b>{r.name}</b><small>{s.kcal} kcal · {s.protein} g proteína</small></span></button>
-          ); })}
+          ))}
         </Sheet>
       )}
     </main>

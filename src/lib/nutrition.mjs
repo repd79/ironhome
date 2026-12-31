@@ -56,7 +56,7 @@ export const RECIPES = [
 export const DIETS = [['todo', 'Como de todo'], ['pescado', 'Sin carne'], ['vegetariana', 'Vegetariana'], ['vegana', 'Vegana']];
 const DIET_TAGS = { todo: [], pescado: ['carne'], vegetariana: ['carne', 'pescado', 'marisco'], vegana: ['carne', 'pescado', 'marisco', 'huevo', 'lacteo', 'animal'] };
 export const AVOID = [['gluten', 'Gluten'], ['lacteo', 'Lácteos'], ['huevo', 'Huevo'], ['pescado', 'Pescado'], ['marisco', 'Marisco'], ['frutos', 'Frutos secos'], ['cacahuete', 'Cacahuete'], ['soja', 'Soja'], ['sesamo', 'Sésamo']];
-export const GOALS = [['perder', 'Perder peso'], ['ganar', 'Ganar músculo'], ['mantener', 'Mantenerme'], ['fondo', 'Fondo']];
+export const GOALS = [['perder', 'Perder peso'], ['ganar', 'Ganar músculo'], ['mantener', 'Mantenerme'], ['fondo', 'Resistencia (correr, bici)']];
 export const MEALS = [['desayuno', 'Desayuno', 0.25], ['comida', 'Comida', 0.35], ['tentempie', 'Tentempié', 0.12], ['cena', 'Cena', 0.28]];
 
 export function nutritionBlock({ age, height, weight, goal, health }) {

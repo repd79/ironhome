@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Chips, Page, Sheet } from '../ui.jsx';
 import { Thumb } from '../viewer.jsx';
 import LoadView from './LoadView.jsx';
+import { stepsOf } from '../lib/steps.mjs';
 import { matches } from '../lib/search.mjs';
 import { SKIP, ZONES } from '../lib/generator.mjs';
 import { canDo, EQUIPMENT } from '../lib/equipment.mjs';
@@ -55,6 +56,7 @@ export function ExerciseDetail({ exercise: e, exercises, mass, zones = [], favor
         {zones.filter(z => SKIP[z]?.includes(e.key.split('~')[0])).map(z => <p className="warn" key={z}>Carga bastante esta zona que te molesta: {ZONES[z].toLowerCase()}. Mejor elige otro.</p>)}
         <p className="muted">{e.equipment.map(q => EQUIPMENT[q] ?? 'Peso corporal').join(' · ')}</p>
         <div className="muscles"><p><small className="dot">Principales</small><b>{e.muscles}</b></p>{e.assistants && <p><small className="dot second">Secundarios</small><b>{e.assistants}</b></p>}</div>
+        {(steps => steps && !(e.custom && e.text !== exercises[e.key.split('~')[0]]?.text) && <><h3>Paso a paso</h3><ol>{steps.map(s => <li key={s}>{s}</li>)}</ol></>)(stepsOf(e.key))}
         <p>{e.text}</p>
         {e.custom && <p className="muted">Ejercicio tuyo. La animación y la carga son las de: {exercises[e.key.split('~')[0]]?.name}.</p>}
         {onCopy && <button className="wide" onClick={() => setNaming({ name: '', text: '' })}>Crear uno mío a partir de este</button>}

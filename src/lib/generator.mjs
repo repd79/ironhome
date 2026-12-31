@@ -46,7 +46,7 @@ export const ZONES = { hombro: 'Hombro', espalda: 'Zona lumbar', rodilla: 'Rodil
 export const SKIP = {
   hombro: [...PATTERNS.empujeV, 'press_banca', 'dominadas', 'dominadas_goma', 'dominadas_sup', 'fondos_banco', 'laterales', 'lateral_polea', 'laterales_goma', 'copa'],
   espalda: ['sentadilla', 'sent_frontal', 'smith_sent', 'peso_muerto', 'rumano', 'rumano_manc', 'rumano_kb', 'rumano_goma', 'pull_through', 'buenos_libre', 'remo', 'remo_kb', 'remo_mochila', 'toalla_remo', 'crunch_inverso', 'piernas_colgado'],
-  rodilla: ['sentadilla', 'sent_frontal', 'smith_sent', 'sent_pared', ...PATTERNS.unaPierna],
+  rodilla: ['sentadilla', 'sent_frontal', 'smith_sent', 'sent_pared', ...PATTERNS.unaPierna, 'jumping_jack', 'skipping', 'comba', 'comba_doble', 'burpee', 'salto_sent', 'salto_vertical', 'salto_rodillas', 'rebotes', 'salto_una', 'trx_salto', 'salto_cajon', 'salto_largo', 'multisalto', 'multisalto_una', 'patinador', 'salto_lado_una', 'sissy_goblet'],
   codo: ['dominadas_sup', 'curl_barra', 'frances', 'triceps_barra', 'flex_diamante', 'fondos_banco', 'curl_toalla'],
 };
 /** Series por músculo grande y semana según objetivo y nivel. */

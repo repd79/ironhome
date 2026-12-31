@@ -22,8 +22,7 @@ export default function LoadView({ exercise: ex, exercises, mass, kg: start, cla
   const alike = compare ? (PATTERNS[patternOf(ex.key)] ?? []).filter(k => k !== ex.key && exercises[k]) : [];
   const frames = usePostures(on ? [ex.key, ...alike] : []);
   const mine = frames[ex.key];
-  const pieces = mine?.[0].p.length ?? 1;
-  const first = start ? Number(start) * (ex.equipment.includes('Dumbbell') && pieces === 2 ? 2 : 1) : ex.equipment.includes('Barbell') ? 40 : 16;
+  const first = start ? Number(start) * (ex.pair ? 2 : 1) : ex.equipment.includes('Barbell') ? 40 : 16;
   const kg = weighted ? chosen ?? first : 0;
   const body = Number(mass) || 70;
   const result = useMemo(() => (mine ? loads(ex, mine, body, kg) : null), [mine, ex, body, kg]);

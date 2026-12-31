@@ -26,7 +26,7 @@ export function weightsFor(ex, gear) {
   if (ex.equipment.includes('Barbell')) return some ? combos(gear.bar, gear.plates, 2) : null;
   if (ex.equipment.includes('Dumbbell')) {
     const fixed = (gear.dumbbells ?? []).map(k => [k, null]);
-    const built = gear.loadable && some ? [...combos(gear.handle, gear.plates, 4)] : [];
+    const built = gear.loadable && some ? [...combos(gear.handle, gear.plates, ex.pair === false ? 2 : 4)] : [];
     const all = new Map([...built, ...fixed].sort((a, b) => a[0] - b[0]));
     return all.size ? all : null;
   }

@@ -83,3 +83,4 @@ summary { min-height: 48px; display: flex; align-items: center; cursor: pointer;
 .six { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding-bottom: 6px; } .six button { padding: 0 4px; border-radius: 24px; }
 .bare-sets .set { grid-template-columns: 44px 52px 1fr 52px; } .bare-sets .set > :nth-child(3) { display: none; }
 .meter.hours { grid-template-columns: 110px 1fr 44px; }
+[tabindex='-1']:focus { outline: none; }

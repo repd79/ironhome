@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 // Pila para el botón atrás de Android y la tecla Escape: manda lo último abierto.
 export const backStack = [];
@@ -16,12 +16,26 @@ export function useBack(handler, active = true) {
 export const UI = createContext(null);
 export const useUI = () => useContext(UI);
 
+/** Al abrir: el foco va al título y lo de detrás queda inactivo. Al cerrar: vuelve a donde estaba. */
+function useFocus() {
+  const box = useRef(null);
+  useLayoutEffect(() => {
+    const el = box.current, from = document.activeElement, off = [];
+    for (let n = el; n.parentElement && n !== document.body; n = n.parentElement)
+      for (const x of n.parentElement.children) if (x !== n && !x.inert && !x.matches('.toast, script, style')) { x.inert = true; off.push(x); }
+    if (!el.contains(document.activeElement) || document.activeElement === document.body) el.querySelector('h1, h2')?.focus({ preventScroll: true });
+    return () => { off.forEach(x => { x.inert = false; }); if (from?.isConnected && !el.contains(from)) from.focus({ preventScroll: true }); };
+  }, []);
+  return box;
+}
+
 export function Sheet({ title, onClose, children }) {
   useBack(onClose);
+  const box = useFocus();
   return (
-    <div className="veil" onClick={onClose}>
+    <div ref={box} className="veil" onClick={onClose}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={e => e.stopPropagation()}>
-        <h2>{title}</h2>
+        <h2 tabIndex={-1}>{title}</h2>
         {children}
       </div>
     </div>
@@ -30,11 +44,12 @@ export function Sheet({ title, onClose, children }) {
 
 export function Page({ title, onClose, actions, children }) {
   useBack(onClose);
+  const box = useFocus();
   return (
-    <div className="page" role="dialog" aria-modal="true" aria-label={title}>
+    <div ref={box} className="page" role="dialog" aria-modal="true" aria-label={title}>
       <header className="bar">
         <button className="icon" onClick={onClose} aria-label="Cerrar">✕</button>
-        <h1>{title}</h1>
+        <h1 tabIndex={-1}>{title}</h1>
         <div className="row">{actions}</div>
       </header>
       {children}

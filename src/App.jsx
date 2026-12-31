@@ -86,6 +86,7 @@ export default function App() {
 
   const user = { ...withPlace(profile ?? DEFAULTS), weight: profile?.weight || food?.profile?.weight || '' };
   const start = (day, deload = false) => {
+    if (profile?.blocked) { setSection(null); setScreen(null); setTab('hoy'); notify(profile.blocked); return; }
     if (session) { setScreen('entreno'); return; }
     setSection(null);
     setSession(startSession({ day, exercises, history, deload, careful: Number(user.age) >= 65 || user.zones?.length > 0, gear: user.gear, owned: user.places?.length > 1 ? user.owned : null }));
@@ -102,7 +103,7 @@ export default function App() {
   const finish = keepChanges => {
     const record = finishSession(session);
     if (record.items.length) {
-      setRecap({ ...summary(record, history), name: record.name });
+      setRecap({ ...summary(record, history, exercises), name: record.name, pain: record.rehab && record.items.some(i => i.effort === 'fuerte') });
       setHistory(h => [record, ...h]);
       setPlan(p => {
         const at = p.days.findIndex(d => d.id === session.dayId);
@@ -142,7 +143,7 @@ export default function App() {
     notify('Otra combinación lista', () => setPlan(before));
   };
   const saveClock = record => {
-    setRecap({ ...summary(record, history), name: record.name });
+    setRecap({ ...summary(record, history, exercises), name: record.name });
     setHistory(h => [record, ...h]);
     setScreen(null); setWod(null); setTab('progreso');
   };
@@ -187,7 +188,7 @@ export default function App() {
           {screen === 'crono' && <Timer wod={wod} exercises={exercises} onSave={saveClock} onClose={() => setScreen(wod ? 'circuitos' : null)} />}
           {screen === 'entreno' && session && <Workout session={session} setSession={setSession} exercises={exercises} history={history} profile={user} favorites={favorites}
             notes={notes} setNotes={setNotes} onInfo={setInfo} onMinimize={() => setScreen(null)} onFinish={finish} onDiscard={discard} />}
-          {section && <SectionPage key={section} id={section} exercises={exercises} owned={user.owned} busy={Boolean(session)} onInfo={setInfo} onStart={start} onClose={() => setSection(null)} />}
+          {section && <SectionPage key={section} id={section} exercises={exercises} owned={user.owned} busy={Boolean(session)} blocked={profile?.blocked} history={history} onInfo={setInfo} onStart={start} onClose={() => setSection(null)} />}
           {info && <ExerciseDetail exercise={exercises[info]} exercises={exercises} mass={user.weight} zones={user.zones} onCopy={screen === 'entreno' ? null : copyExercise} onDelete={screen === 'entreno' ? null : dropExercise} addLabel={`Añadir a «${target?.name ?? 'Mi rutina'}»`} onAdd={screen === 'entreno' ? null : () => addToRoutine(info)} favorite={favorites.includes(info)} onClose={() => setInfo(null)}
             onFavorite={() => setFavorites(f => (f.includes(info) ? f.filter(k => k !== info) : [...f, info]))} />}
         </>
@@ -195,6 +196,7 @@ export default function App() {
       {recap && <Sheet title="Entreno guardado" onClose={() => setRecap(null)}>
         <p>{recap.name} · {recap.minutes} min · {recap.sets} {recap.sets === 1 ? 'serie' : 'series'}{recap.volume ? ` · ${recap.volume.toLocaleString('es-ES')} kg movidos` : ''}</p>
         {recap.rows.map((r, n) => <div className="rule" key={n}><span>{exercises[r.key]?.name}</span><b>{r.record ? 'Récord' : ''}</b><small>{r.text}</small></div>)}
+        {recap.pain && <p className="warn">Has marcado que te ha dolido. Si sigue mañana, vuelve a la fase anterior y coméntaselo a tu fisio o médico.</p>}
         <button className="primary" onClick={() => setRecap(null)}>Listo</button>
       </Sheet>}
       {toast && <div className="toast" role="status"><span>{toast.message}</span>{toast.undo && <button onClick={() => { toast.undo(); setToast(null); }}>Deshacer</button>}</div>}

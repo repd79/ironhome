@@ -58,15 +58,16 @@ export default function Timer({ wod, exercises, onSave, onClose }) {
             <button onClick={paused === null ? pause : resume}>{paused === null ? 'Pausa' : 'Seguir'}</button>
             {mode === 'fortime' && elapsed > 10 && <button onClick={() => { setPaused(paused ?? Date.now()); setResult('Terminado'); }}>He terminado</button>}
           </div>}
-          {wod && !result && elapsed > 10 && <button className="wide" onClick={() => { setPaused(paused ?? Date.now()); setResult('Terminado antes'); }}>Terminar</button>}
+          {wod && !result && elapsed > 10 && <button className="wide" onClick={() => { pause(); setLeaving('terminar'); }}>Terminar</button>}
+          {wod && result && !clockRecord(wod, { startedAt: start, rounds, elapsed }).items.length && <p>{mode === 'hiit' ? 'No has completado ningún intervalo, así que no hay nada que guardar.' : 'Suma las rondas que hayas hecho para poder guardarlo.'}</p>}
           {wod && result && <button className="primary" disabled={!clockRecord(wod, { startedAt: start, rounds, elapsed }).items.length} onClick={() => onSave(clockRecord(wod, { startedAt: start, rounds, elapsed }))}>Guardar entreno</button>}
           {!wod && <button onClick={() => { if (result) reset(); else { pause(); setLeaving('parar'); } }}>{result ? 'Otra vez' : 'Parar'}</button>}
         </div>}
       </main>
-      {leaving && <Sheet title={result ? '¿Salir sin guardar?' : '¿Parar el cronómetro?'} onClose={() => setLeaving(false)}>
+      {leaving && <Sheet title={leaving === 'terminar' ? '¿Terminar ya?' : result ? '¿Salir sin guardar?' : '¿Parar el cronómetro?'} onClose={() => setLeaving(false)}>
         <p>{result ? 'Este entreno no se guardará.' : 'Está en pausa.'}</p>
         <button className="primary" onClick={() => { setLeaving(false); if (!result) resume(); }}>{result ? 'Volver' : 'Seguir'}</button>
-        <button className="danger" onClick={() => { if (leaving === 'parar') { reset(); setLeaving(false); } else onClose(); }}>{result ? 'Salir' : 'Parar'}</button>
+        <button className="danger" onClick={() => { if (leaving === 'terminar') { setResult('Terminado antes'); setLeaving(false); } else if (leaving === 'parar') { reset(); setLeaving(false); } else onClose(); }}>{leaving === 'terminar' ? 'Terminar' : result ? 'Salir' : 'Parar'}</button>
       </Sheet>}
     </Page>
   );

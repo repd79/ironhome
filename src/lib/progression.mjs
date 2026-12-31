@@ -14,9 +14,9 @@ export function firstWeight(ex, careful = false) {
 }
 
 export const lastEntry = (history, key) => entries(history, key)[0] ?? null;
-/** Veces que se hizo un ejercicio, la última primero. No cuentan los entrenos con reloj, la descarga ni las series de bajada. */
+/** Veces que se hizo un ejercicio, la última primero. No cuentan los entrenos con reloj, la recuperación de lesiones, la descarga ni las series de bajada. */
 export function entries(history, key) {
-  const seen = history.filter(s => !s.clock && s.items.some(i => i.key === key));
+  const seen = history.filter(s => !s.clock && !s.rehab && s.items.some(i => i.key === key));
   const list = seen.filter(s => !s.deload).map(s => { const i = s.items.find(x => x.key === key); return { ...i, sets: i.sets.filter(x => x.type !== 'B'), at: s.finishedAt }; }).filter(i => i.sets.length);
   if (list.length) list[0].at = seen[0].finishedAt;
   return list;
@@ -78,8 +78,8 @@ export function suggest(history, key, target, now = Date.now()) {
     // Si el salto mínimo pasa del 10 %, antes se suman repeticiones hasta 20.
     if (step / kg > 0.1 && last.sets.some(s => Number(s.reps) < 20)) return { kg, reason: 'El siguiente peso es mucho salto: suma repeticiones, hasta 20.' };
     const up = kg * (LEGS.includes(patternOf(key)) ? 0.075 : 0.04);
-    return { kg: round(kg + Math.max(step, up), step), reason: 'Completaste el rango: toca subir peso.' };
+    return { kg: round(kg + Math.max(step, up), step), reason: 'Hiciste todas las repeticiones: toca subir peso.' };
   }
-  if (last.sets.every(s => Number(s.reps) < target[0])) return { kg: round(kg - step, step), reason: 'Quedaste por debajo del rango: baja un paso.' };
+  if (last.sets.every(s => Number(s.reps) < target[0])) return { kg: round(kg - step, step), reason: 'Hiciste menos repeticiones de las previstas: baja un poco el peso.' };
   return { kg, reason: 'Mismo peso; busca más repeticiones.' };
 }

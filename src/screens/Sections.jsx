@@ -31,15 +31,18 @@ export function SectionList({ onOpen }) {
   );
 }
 
-export function SectionPage({ id, exercises, owned, busy, onInfo, onStart, onClose }) {
+export function SectionPage({ id, exercises, owned, busy, blocked, history = [], onInfo, onStart, onClose }) {
   const training = TRAINING.find(s => s.id === id);
   const rehab = REHAB.find(s => s.id === id);
-  const [phase, setPhase] = useState(0);
+  // Se abre en la última fase hecha; si dolió, en la anterior.
+  const last = history.find(h => h.section === id);
+  const hurt = last?.items.filter(i => i.effort === 'fuerte').map(i => exercises[i.key]?.name).filter(Boolean) ?? [];
+  const [phase, setPhase] = useState(Math.max(0, (last?.phase ?? 0) - (hurt.length ? 1 : 0)));
   const [ask, setAsk] = useState(false);
   const s = training ?? rehab;
   const items = toItems(training ? training.items : rehab.phases[phase][1]);
   const ready = items.filter(i => canDo(exercises[i.key], owned));
-  const start = () => onStart({ id: null, name: rehab ? `${s.name}: ${rehab.phases[phase][0].toLowerCase()}` : s.name, items: ready, rehab: Boolean(rehab) });
+  const start = () => onStart({ id: null, name: rehab ? `${s.name}: ${rehab.phases[phase][0].toLowerCase()}` : s.name, items: ready, rehab: Boolean(rehab), ...(rehab ? { section: id, phase } : {}) });
   return (
     <Page title={s.name} onClose={onClose}>
       <main>
@@ -47,6 +50,7 @@ export function SectionPage({ id, exercises, owned, busy, onInfo, onStart, onClo
         <p>{s.text}</p>
         {rehab && <>
           <p className="warn">Orientativo: no sustituye a tu fisio. Las series están pendientes de que las revise un profesional. Si él te ha dado otras, sigue las suyas.</p>
+          {hurt.length > 0 && <p className="warn">La última vez te dolió: {hurt.join(', ')}. {last.phase > 0 ? 'Te abrimos la fase anterior.' : 'Si te sigue doliendo, no sigas y consulta a tu fisio o médico.'}</p>}
           <div className="chips">{rehab.phases.map(([name], n) => <button key={name} aria-pressed={n === phase} onClick={() => setPhase(n)}>{n + 1}. {name}</button>)}</div>
         </>}
         <Items items={items} exercises={exercises} owned={owned} onInfo={onInfo} />
@@ -60,8 +64,8 @@ export function SectionPage({ id, exercises, owned, busy, onInfo, onStart, onClo
         </>}
       </main>
       <footer className="foot">
-        <button className="primary" disabled={!ready.length || busy} onClick={() => (rehab ? setAsk(true) : start())}>
-          {busy ? 'Tienes un entreno a medias' : ready.length ? `Empezar · ${ready.length} ejercicios` : 'Te falta material'}
+        <button className="primary" disabled={!ready.length || busy || Boolean(blocked)} onClick={() => (rehab ? setAsk(true) : start())}>
+          {blocked ? 'Antes, revisa tus respuestas de salud' : busy ? 'Tienes un entreno a medias' : ready.length ? `Empezar · ${ready.length} ejercicios` : 'Te falta material'}
         </button>
       </footer>
       {ask === 'stop' && (

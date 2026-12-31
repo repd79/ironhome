@@ -326,3 +326,23 @@ test('Hoy dice qué no se puede hacer en ese lugar', () => {
   const none = atPlace(d, { press_banca: exercises.press_banca }, []);
   assert.deepEqual(none, { items: [], missing: ['press_banca'] });
 });
+
+import { stepsOf } from '../src/lib/steps.mjs';
+test('todo lo que proponen las rutinas tiene pasos, salvo abdomen con aparato', () => {
+  const none = Object.values(PATTERNS).flat().filter(k => !stepsOf(k));
+  assert.deepEqual(none.sort(), ['pallof', 'pallof_polea', 'piernas_colgado']);
+});
+test('mancuernas: una o dos, y el total las cuenta', () => {
+  assert.equal(exercises.goblet.pair, false);
+  assert.equal(exercises.press_banca_manc.pair, true);
+  assert.equal(exercises.press_banca.pair, false);
+  const r = { ...past(0, 10, 10), startedAt: 0 }; r.items = [{ ...r.items[0], key: 'press_banca_manc' }];
+  assert.equal(summary(r, [], exercises).volume, 600);
+});
+test('la recuperación guarda su fase y no cambia el peso del entreno normal', () => {
+  const s = startSession({ day: { name: 'R', rehab: true, section: 'x', phase: 1, items: [{ key: 'press_banca', sets: 1, reps: [8, 12] }] }, exercises, history: [] });
+  s.items[0].sets[0].done = true;
+  const r = finishSession(s);
+  assert.deepEqual([r.rehab, r.section, r.phase], [true, 'x', 1]);
+  assert.equal(lastOf([r, past(3, 40, 10)], 'press_banca').sets[0].kg, 40);
+});

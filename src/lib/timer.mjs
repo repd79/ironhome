@@ -1,4 +1,4 @@
-export const MODES = { amrap: 'AMRAP', emom: 'EMOM', fortime: 'For Time', tabata: 'Tabata' };
+export const MODES = { amrap: 'Máximas rondas (AMRAP)', emom: 'Cada minuto (EMOM)', fortime: 'Contra el reloj (For Time)', tabata: 'Tabata' };
 export const CYCLES = { hiit: [30, 30], tabata: [20, 10] };
 export const HELP = { amrap: 'Todas las rondas que puedas en el tiempo.', emom: 'Empieza una ronda cada minuto y descansa lo que sobre.', fortime: 'Termina lo antes posible, con un tiempo máximo.', tabata: '8 veces: 20 segundos fuerte y 10 de descanso.' };
 const PREP = 10;
