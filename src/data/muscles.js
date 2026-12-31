@@ -4,8 +4,16 @@ export const MOVEKIT_EXERCISES_URL =
 export const MOVEKIT_ES_URL =
   'https://cdn.jsdelivr.net/gh/movekit-dev/exercise-database@main/data/i18n/es.json';
 
-// Default home gym equipment matching the user's exact setup:
-// Barra de dominadas, barras paralelas, mancuernas, barra, banco, máquina multiusos (estación + poleas), discos y peso corporal
+export const EXTRA_EQUIPMENT = {
+  Band: 'Gomas largas',
+  'Mini Band': 'Gomas cortas',
+  'Suspension Straps': 'TRX / Suspensión',
+  Kettlebell: 'Kettlebell / Pesa rusa',
+  'Rowing Machine': 'Máquina de remo',
+  Treadmill: 'Cinta de correr',
+  'Air Bike': 'Air Bike'
+};
+
 export const DEFAULT_HOME_EQUIPMENT = [
   'Bodyweight',
   'Pull-up Bar',
@@ -14,8 +22,37 @@ export const DEFAULT_HOME_EQUIPMENT = [
   'Barbell',
   'Bench',
   'Home Multi-Gym',
-  'Weight Plate'
+  'Weight Plate',
+  ...Object.keys(EXTRA_EQUIPMENT)
 ];
+
+export function upgradeEquipment(previous) {
+  if (!Array.isArray(previous) || !previous.length) return DEFAULT_HOME_EQUIPMENT;
+  return [...new Set([...previous, ...Object.keys(EXTRA_EQUIPMENT)])];
+}
+
+// MoveKit groups bands together. These movements use a short loop above the knees or at the ankles.
+const MINI_BAND = new Set(['band-glute-bridge', 'band-squat', 'banded-clamshell', 'banded-monster-walk']);
+const CARDIO = new Map([
+  ['assault-bike', 'Air Bike'],
+  ...['rowing-intervals', 'rowing-machine-steady-state', 'rowing-sprint'].map(id => [id, 'Rowing Machine']),
+  ...['incline-treadmill-walk', 'treadmill-run', 'long-run', 'tempo-run'].map(id => [id, 'Treadmill'])
+]);
+
+export function defaultLoad(equipment) {
+  if (equipment.includes('Mini Band') || equipment.includes('Band')) return 'Banda';
+  return equipment.every(eq => eq === 'Bodyweight' || eq === 'Suspension Straps') ? 'Corporal' : '10 kg';
+}
+
+export function newRoutineItem(ex) {
+  const cardio = CARDIO.has(ex.slug);
+  const sets = cardio ? 1 : 3;
+  return {
+    exerciseId: ex.id, sets,
+    ...(cardio ? { kind: 'cardio', reps: '', weight: '' } : { reps: '10-12', weight: defaultLoad(ex.equipment) }),
+    restSec: 90, completedSets: Array(sets).fill(false)
+  };
+}
 
 // Slugs from MoveKit's generic "Machine" category that genuinely belong on a home multi-gym station
 export const HOME_MULTIGYM_SLUGS = new Set([
@@ -36,24 +73,19 @@ export const HOME_MULTIGYM_SLUGS = new Set([
 ]);
 
 const CARDIO_MACHINE_PATTERNS = [
-  'treadmill',
   'elliptical',
-  'assault-bike',
   'arc-trainer',
   'indoor-cycling',
-  'long-run',
-  'tempo-run',
   'stair-climber',
   'versaclimber',
-  'ski-erg',
-  'rowing-intervals',
-  'rowing-machine',
-  'rowing-sprint'
+  'ski-erg'
 ];
 
 export function classifyEquipmentList(rawEquipment, slug = '') {
   const list = Array.isArray(rawEquipment) && rawEquipment.length > 0 ? rawEquipment : ['Bodyweight'];
   const mapped = list.map((eq) => {
+    if (eq === 'Band' && MINI_BAND.has(slug)) return 'Mini Band';
+    if (eq === 'Machine' && CARDIO.has(slug)) return CARDIO.get(slug);
     if (eq === 'Cable Machine') return 'Home Multi-Gym';
     if (eq !== 'Machine') return eq;
     if (HOME_MULTIGYM_SLUGS.has(slug)) return 'Home Multi-Gym';
@@ -78,14 +110,12 @@ export const EQUIPMENT_ES_FALLBACK = {
   'Weight Plate': 'Discos',
   'Smith Machine': 'Máquina Smith',
   'Commercial Machine': 'Máquinas de gimnasio',
-  'Cardio Machine': 'Cardio (cinta/bici/remo)',
+  'Cardio Machine': 'Otras máquinas de cardio',
   'Squat Rack': 'Rack de sentadillas',
-  Band: 'Banda elástica',
-  Kettlebell: 'Kettlebell',
+  ...EXTRA_EQUIPMENT,
   Box: 'Cajón',
   Chair: 'Silla',
   Wall: 'Pared',
-  'Suspension Straps': 'TRX / Suspensión',
   'Stability Ball': 'Pelota suiza',
   'Foam Roller': 'Rodillo de espuma',
   'Medicine Ball': 'Balón medicinal',
@@ -252,6 +282,7 @@ export function buildPresetItems(spec, exercises, allowedEquipment) {
 
   for (const slot of spec.slots) {
     const candidates = exercises.filter((ex) => {
+      if (CARDIO.has(ex.slug) || ex.equipment.includes('Cardio Machine')) return false;
       if (usedIds.has(ex.id)) return false;
       if (!ex.primaryMuscles.includes(slot.muscle)) return false;
       if (spec.onlyBodyweight) {
@@ -276,7 +307,7 @@ export function buildPresetItems(spec, exercises, allowedEquipment) {
         exerciseId: picked.id,
         sets: slot.sets,
         reps: slot.reps,
-        weight: picked.equipment.every((e) => e === 'Bodyweight') ? 'Corporal' : '10 kg',
+        weight: defaultLoad(picked.equipment),
         restSec: slot.restSec || 90,
         completedSets: Array(slot.sets).fill(false)
       });

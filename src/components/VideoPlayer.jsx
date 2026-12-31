@@ -34,7 +34,7 @@ export default function VideoPlayer({ src, poster, title, compact = false }) {
   }
 
   return (
-    <div className="relative w-full aspect-video bg-black rounded-3xl overflow-hidden border border-white/10 shadow-2xl shadow-black/70">
+    <div className="relative self-center shrink-0 w-[calc(100%+1.5rem)] sm:w-full aspect-[3/2] landscape:max-h-[max(50dvh,360px)] bg-black rounded-3xl overflow-hidden border border-white/10 shadow-2xl shadow-black/70">
       {status === 'loading' && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/85 z-10">
           <Loader2 className="w-7 h-7 text-orange-500 animate-spin" />
@@ -57,7 +57,7 @@ export default function VideoPlayer({ src, poster, title, compact = false }) {
           if (videoRef.current) videoRef.current.playbackRate = speed;
         }}
         onError={() => setStatus('error')}
-        className="w-full h-full object-contain bg-black"
+        className="absolute inset-0 w-full h-full object-contain bg-black"
       />
 
       {/* Fitbod-style floating speed pill in top-right corner */}

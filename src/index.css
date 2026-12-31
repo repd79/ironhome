@@ -54,3 +54,71 @@ body::before {
   position: relative;
   z-index: 1;
 }
+
+.studio {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+  max-width: 62rem;
+  margin-inline: auto;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  font-size: .875rem;
+}
+.studio h2 {
+  font: 800 2rem/1 var(--font-display);
+  text-transform: uppercase;
+  grid-column: 1/-1;
+}
+.studio .panel {
+  min-width: 0;
+  background: linear-gradient(155deg,#19191f,#0e0e12);
+  border: 1px solid #ffffff20;
+  padding: clamp(.85rem, 3vw, 1.4rem);
+  border-radius: 1.5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.studio h3, .studio .row, .studio .action, .studio .upload {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+}
+.studio .row {justify-content: space-between;}
+.studio .row > input {width: auto; flex: 1;}
+.studio h3 {font-size: 1.08rem; font-weight: 800;}
+.studio h3 svg {color: #fb923c; flex-shrink: 0;}
+.studio p {color: #b6b6c1; line-height: 1.55; font-size: .8rem;}
+.studio label {font-size: .8rem; font-weight: 600; color: #dddde5; min-width: 0;}
+.studio label input:not(.sr-only), .studio label select {margin-top: .35rem;}
+.studio :is(button,input:not(.sr-only),select,.upload,summary) {
+  border-radius: .85rem;
+  background: #08080b;
+  color: #fafafa;
+  padding: .6rem .45rem;
+  border: 1px solid #ffffff24;
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  cursor: pointer;
+}
+.studio :is(input:not(.sr-only),select) {width: 100%; color-scheme: dark;}
+.studio :is(button,summary,.upload) {font-weight: 700; text-align: center;}
+.studio button svg {display: inline-block; vertical-align: middle;}
+.studio button[aria-pressed=true] {border-color: #fb923c; background: #ff74001f; color: #fdba74;}
+.studio .action {background: #ff8739; color: #100a05; width: 100%;}
+.studio .action, .studio .upload {justify-content: center;}
+.studio details {min-width: 0;}
+.studio summary {margin-top: .35rem; color: #fdba74;}
+.studio button:hover, .studio .upload:focus-within {border-color: #fb923c;}
+@media (min-width: 800px) {
+  .studio {grid-template-columns: repeat(2, minmax(0,1fr));}
+}
+@media (prefers-reduced-motion: no-preference) {
+  .record-banner {animation: celebrate .5s ease-out;}
+  @keyframes celebrate {from {transform:scale(.94);opacity:.2;} 65% {transform:scale(1.015);}}
+}
+.focus-session input {font-size: 1.05rem; padding: .8rem .25rem;}
+.focus-session button[aria-label^="Completar"] {width: 52px; height: 52px;}
+.focus-session .glass-card {padding: .7rem;}

@@ -30,12 +30,15 @@ import {
   ChevronUp,
   Home,
   ChevronRight,
-  Star
+  Heart, Star
 } from 'lucide-react';
 import {
   MOVEKIT_EXERCISES_URL,
   MOVEKIT_ES_URL,
   DEFAULT_HOME_EQUIPMENT,
+  EXTRA_EQUIPMENT,
+  upgradeEquipment,
+  newRoutineItem,
   EQUIPMENT_ES_FALLBACK,
   MUSCLE_ES_FALLBACK,
   DIFFICULTY_ES,
@@ -48,15 +51,14 @@ import MuscleMap from './components/MuscleMap';
 import GuidedWorkout from './components/GuidedWorkout';
 import HistoryView from './components/HistoryView';
 import SplashScreen from './components/SplashScreen';
-import { playFinishChime } from './utils/sound';
+import { setValues } from './utils/workout.mjs';
+import useCountdown from './utils/useCountdown';
 
-const STORAGE_KEYS = {
-  ROUTINES: 'ironhome_pro_routines_v1',
-  ACTIVE_ROUTINE_ID: 'ironhome_pro_active_routine_v1',
-  HOME_EQUIP: 'ironhome_pro_home_equip_v3',
-  ONLY_HOME: 'ironhome_pro_only_home_v1',
-  HISTORY: 'ironhome_pro_history_v1'
-};
+import { CalendarDays, Trophy } from 'lucide-react';
+import { STORAGE_KEYS } from './utils/backup.mjs';
+import { alternatives, localDay, records } from './utils/training.mjs';
+import Planner from './components/Planner';
+import Backup from './components/Backup';
 
 const INITIAL_ROUTINES = [
   {
@@ -81,6 +83,28 @@ function loadJSON(key, fallback) {
   return fallback;
 }
 
+const normalize = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+async function loadCatalog() {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    if (navigator.onLine === false) throw new Error('Sin conexión');
+    const [exData, esData] = await Promise.all([MOVEKIT_EXERCISES_URL, MOVEKIT_ES_URL].map(async url => {
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) throw new Error('Catálogo no disponible');
+      return response.json();
+    }));
+    if (!exData.exercises?.length || !esData.exercises) throw new Error('Catálogo incompleto');
+    return { exData, esData };
+  } catch {
+    const local = await fetch('./catalog.es.json').then(res => res.json());
+    return { exData: local, esData: local.es, offline: true };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export default function App() {
   const [exercises, setExercises] = useState([]);
   const [muscleLabelsEs, setMuscleLabelsEs] = useState(MUSCLE_ES_FALLBACK);
@@ -88,17 +112,24 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [activeTab, setActiveTab] = useState('home'); // 'home' | 'catalog' | 'routine' | 'body'
+  const [activeTab, setActiveTab] = useState('home');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMuscle, setSelectedMuscle] = useState('Todos');
   const [selectedEquips, setSelectedEquips] = useState([]); // multi-select equipment filter (empty = all)
   const [selectedDifficulty, setSelectedDifficulty] = useState('Todos');
-  const [showBodyMap, setShowBodyMap] = useState(true);
+  const [showBodyMap, setShowBodyMap] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const [favorites, setFavorites] = useState(() => loadJSON(STORAGE_KEYS.FAVORITES, []));
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(favorites)); } catch { setStorageError(true); }
+  }, [favorites]);
+  useEffect(() => { window.scrollTo(0, 0); }, [activeTab]);
   const [showHomeGymModal, setShowHomeGymModal] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(48);
 
   const [homeEquipment, setHomeEquipment] = useState(() =>
-    loadJSON(STORAGE_KEYS.HOME_EQUIP, DEFAULT_HOME_EQUIPMENT)
+    loadJSON(STORAGE_KEYS.HOME_EQUIP, null) ?? upgradeEquipment(loadJSON('ironhome_pro_home_equip_v3', null))
   );
   const [onlyMyEquipment, setOnlyMyEquipment] = useState(() =>
     loadJSON(STORAGE_KEYS.ONLY_HOME, true)
@@ -117,44 +148,36 @@ export default function App() {
 
   const [history, setHistory] = useState(() => loadJSON(STORAGE_KEYS.HISTORY, []));
 
+  const [plan, setPlan] = useState(() => loadJSON(STORAGE_KEYS.PLAN, {}));
+  const [planDate, setPlanDate] = useState(localDay);
+  const [measurements, setMeasurements] = useState(() => loadJSON(STORAGE_KEYS.MEASUREMENTS, []));
+  const [awards, setAwards] = useState([]);
+  const [storageError, setStorageError] = useState(false);
   const [modalExercise, setModalExercise] = useState(null);
   const [guidedModeOpen, setGuidedModeOpen] = useState(false);
-  const [showSplash, setShowSplash] = useState(true);
+  const [showSplash, setShowSplash] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const dismissSplash = React.useCallback(() => setShowSplash(false), []);
   const [copiedBanner, setCopiedBanner] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
 
-  const [timerSeconds, setTimerSeconds] = useState(0);
-  const [timerRunning, setTimerRunning] = useState(false);
-  const [timerInitial, setTimerInitial] = useState(90);
+  const { remaining: timerSeconds, running: timerRunning, total: timerInitial, start: startTimer, toggle } = useCountdown();
 
   useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(routines)); } catch {}
+    try { localStorage.setItem(STORAGE_KEYS.ROUTINES, JSON.stringify(routines)); } catch { setStorageError(true); }
   }, [routines]);
   useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEYS.ACTIVE_ROUTINE_ID, JSON.stringify(activeRoutineId)); } catch {}
+    try { localStorage.setItem(STORAGE_KEYS.ACTIVE_ROUTINE_ID, JSON.stringify(activeRoutineId)); } catch { setStorageError(true); }
   }, [activeRoutineId]);
   useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEYS.HOME_EQUIP, JSON.stringify(homeEquipment)); } catch {}
+    try { localStorage.setItem(STORAGE_KEYS.HOME_EQUIP, JSON.stringify(homeEquipment)); } catch { setStorageError(true); }
   }, [homeEquipment]);
   useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEYS.ONLY_HOME, JSON.stringify(onlyMyEquipment)); } catch {}
+    try { localStorage.setItem(STORAGE_KEYS.ONLY_HOME, JSON.stringify(onlyMyEquipment)); } catch { setStorageError(true); }
   }, [onlyMyEquipment]);
   useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(history)); } catch {}
+    try { localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(history)); } catch { setStorageError(true); }
   }, [history]);
 
-  useEffect(() => {
-    if (!timerRunning) return;
-    if (timerSeconds <= 0) {
-      setTimerRunning(false);
-      playFinishChime();
-      return;
-    }
-    const id = setInterval(() => {
-      setTimerSeconds((prev) => Math.max(0, prev - 1));
-    }, 1000);
-    return () => clearInterval(id);
-  }, [timerRunning, timerSeconds]);
 
   const showToast = (msg) => {
     setToastMsg(msg);
@@ -165,18 +188,15 @@ export default function App() {
     setLoading(true);
     setError('');
     try {
-      const [exRes, esRes] = await Promise.all([fetch(MOVEKIT_EXERCISES_URL), fetch(MOVEKIT_ES_URL)]);
-      if (!exRes.ok) throw new Error(`HTTP ${exRes.status}`);
-      const exData = await exRes.json();
-      const esData = esRes.ok ? await esRes.json() : {};
+      const { exData, esData, offline } = await loadCatalog();
+      setOffline(Boolean(offline));
 
       const mEs = { ...MUSCLE_ES_FALLBACK, ...(esData.muscles || {}) };
-      const eEs = { ...EQUIPMENT_ES_FALLBACK, ...(esData.equipment || {}) };
+      const eEs = { ...EQUIPMENT_ES_FALLBACK, ...(esData.equipment || {}), ...EXTRA_EQUIPMENT };
       eEs['Home Multi-Gym'] = 'Máquina multiusos';
       eEs['Cable Machine'] = 'Polea / Multiusos';
       eEs['Smith Machine'] = 'Máquina Smith';
       eEs['Commercial Machine'] = 'Máquinas de gimnasio';
-      eEs['Cardio Machine'] = 'Cardio (cinta/bici/remo)';
       eEs['Dumbbell'] = 'Mancuernas';
       eEs['Bench'] = 'Banco de pesas';
       eEs['Weight Plate'] = 'Discos';
@@ -232,7 +252,7 @@ export default function App() {
 
   useEffect(() => {
     setVisibleLimit(48);
-  }, [searchQuery, selectedMuscle, selectedEquips, selectedDifficulty, onlyMyEquipment, homeEquipment]);
+  }, [onlyFavorites, searchQuery, selectedMuscle, selectedEquips, selectedDifficulty, onlyMyEquipment, homeEquipment]);
 
   const exercisesById = useMemo(() => {
     const map = new Map();
@@ -246,6 +266,7 @@ export default function App() {
 
   const routineItems = activeRoutine?.items || [];
 
+  const suggested = useMemo(() => buildPresetItems(PRESET_ROUTINE_SPECS[0], exercises, homeEquipment), [exercises, homeEquipment]);
   const homeFilteredPool = useMemo(() => {
     if (!onlyMyEquipment) return exercises;
     return exercises.filter((ex) => ex.equipment.every((eq) => homeEquipment.includes(eq)));
@@ -277,6 +298,10 @@ export default function App() {
     });
   }, [exercises, equipLabelsEs]);
 
+  useEffect(() => {
+    if (onlyMyEquipment) setSelectedEquips(current => current.filter(eq => homeEquipment.includes(eq)));
+  }, [onlyMyEquipment, homeEquipment]);
+
   const visibleEquipmentChips = useMemo(() => {
     const base = onlyMyEquipment ? homeEquipment : allEquipmentKeys;
     return base;
@@ -300,26 +325,29 @@ export default function App() {
   };
 
   const filteredExercises = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = normalize(searchQuery.trim());
     return homeFilteredPool.filter((ex) => {
+      if (onlyFavorites && !favorites.includes(ex.id)) return false;
       if (selectedMuscle !== 'Todos' && !ex.primaryMuscles.includes(selectedMuscle)) return false;
       if (selectedEquips.length > 0 && !selectedEquips.every((eq) => ex.equipment.includes(eq))) return false;
       if (selectedDifficulty !== 'Todos' && ex.difficulty !== selectedDifficulty) return false;
       if (q) {
-        const haystack = [
+        const haystack = normalize([
           ex.name,
           ex.englishName,
           ...ex.aliases,
           ...ex.primaryMusclesEs,
-          ...ex.equipmentEs
+          ...ex.equipmentEs,
+          ...ex.equipment,
+          ex.equipment.includes("Air Bike") ? "bike air bicicleta de aire" : "",
+          ex.equipment.includes("Kettlebell") ? "catebell" : ""
         ]
-          .join(' ')
-          .toLowerCase();
+          .join(' '));
         if (!haystack.includes(q)) return false;
       }
       return true;
     });
-  }, [homeFilteredPool, selectedMuscle, selectedEquips, selectedDifficulty, searchQuery]);
+  }, [homeFilteredPool, selectedMuscle, selectedEquips, selectedDifficulty, searchQuery, favorites, onlyFavorites]);
 
   const weekStrip = useMemo(() => {
     const trainedSet = new Set(history.map((h) => toLocalDateKey(h.dateISO)));
@@ -343,7 +371,11 @@ export default function App() {
 
   const updateActiveRoutineItems = (updater) => {
     setRoutines((prev) =>
-      prev.map((r) => (r.id === activeRoutine.id ? { ...r, items: updater(r.items) } : r))
+      prev.map(r => {
+        if (r.id !== activeRoutine.id) return r;
+        const items = updater(r.items);
+        return { ...r, items, elapsedSec: items.length ? r.elapsedSec : 0 };
+      })
     );
   };
 
@@ -353,17 +385,7 @@ export default function App() {
     const exists = isInRoutine(ex.id);
     updateActiveRoutineItems((items) => {
       if (exists) return items.filter((r) => r.exerciseId !== ex.id);
-      return [
-        ...items,
-        {
-          exerciseId: ex.id,
-          sets: 3,
-          reps: '10-12',
-          weight: ex.equipment.every((e) => e === 'Bodyweight') ? 'Corporal' : '10 kg',
-          restSec: 90,
-          completedSets: [false, false, false]
-        }
-      ];
+      return [...items, newRoutineItem(ex)];
     });
     showToast(exists ? `Quitado: ${ex.name}` : `Añadido a «${activeRoutine.name}»`);
   };
@@ -373,9 +395,9 @@ export default function App() {
       items.map((item) => {
         if (item.exerciseId !== exerciseId) return item;
         if (field === 'sets') {
-          const numSets = Math.max(1, Math.min(10, Number(value) || 1));
+          const numSets = Math.max(1, Math.min(10, Math.trunc(Number(value)) || 1));
           const nextCompleted = Array.from({ length: numSets }, (_, i) => item.completedSets?.[i] || false);
-          return { ...item, sets: numSets, completedSets: nextCompleted };
+          return { ...item, sets: numSets, entries: item.entries?.slice(0, numSets), completedSets: nextCompleted };
         }
         return { ...item, [field]: value };
       })
@@ -388,7 +410,9 @@ export default function App() {
         if (item.exerciseId !== exerciseId) return item;
         const nextCompleted = [...(item.completedSets || [])];
         nextCompleted[setIndex] = !nextCompleted[setIndex];
-        return { ...item, completedSets: nextCompleted };
+        const entries = [...(item.entries || [])];
+        if (nextCompleted[setIndex]) entries[setIndex] = setValues(item, setIndex);
+        return { ...item, entries, completedSets: nextCompleted };
       })
     );
   };
@@ -417,7 +441,55 @@ export default function App() {
     showToast(`Rutina «${name}» creada`);
   };
 
+  const persist = (key, next, update) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+      update(next);
+      return true;
+    } catch {
+      alert('No hay espacio disponible. Exporta una copia antes de eliminar registros.');
+      return false;
+    }
+  };
+
+  const openRoutine = id => {
+    setActiveRoutineId(id);
+    setActiveTab('routine');
+  };
+
+  const assign = (date, id) => {
+    const next = { ...plan };
+    if (id) next[date] = id;
+    else delete next[date];
+    return persist(STORAGE_KEYS.PLAN, next, setPlan);
+  };
+
+  const schedule = (date, goal, minutes, items) => {
+    if (plan[date] && !confirm('¿Cambiar la rutina de ese día? La anterior seguirá en tus rutinas.')) return;
+    const id = 'routine-' + Date.now();
+    const name = goal + ' · ' + minutes + ' min · ' + date.slice(5).split('-').reverse().join('/');
+    const circuit = ['HIIT','Híbrido','Circuito funcional'].includes(goal);
+    if (!persist(STORAGE_KEYS.ROUTINES, [...routines, { id, name, items, circuit }], setRoutines)) return;
+    assign(date, id);
+    openRoutine(id);
+  };
+
+  const replaceExercise = (index, id) => {
+    if (!id) return;
+    const current = routineItems[index];
+    if (current.completedSets.some(Boolean) && !confirm('¿Cambiar el ejercicio y borrar sus series en curso?')) return;
+    const replacement = newRoutineItem(exercisesById.get(id));
+    updateActiveRoutineItems(items => items.map((item, i) => i !== index ? item : {
+      ...replacement, sets: item.sets, reps: item.reps, restSec: item.restSec,
+      completedSets: Array(item.sets).fill(false)
+    }));
+    showToast('Ejercicio sustituido');
+  };
+
   const deleteRoutine = (id) => {
+    if (!confirm('¿Eliminar esta rutina y sus fechas del calendario? El historial se conservará.')) return;
+    const remaining = Object.fromEntries(Object.entries(plan).filter(([,routineId]) => routineId !== id));
+    if (!persist(STORAGE_KEYS.PLAN, remaining, setPlan)) return;
     if (routines.length <= 1) {
       updateActiveRoutineItems(() => []);
       return;
@@ -435,7 +507,8 @@ export default function App() {
     }
     const existing = routines.find((r) => r.name === spec.name);
     if (existing) {
-      setRoutines((prev) => prev.map((r) => (r.id === existing.id ? { ...r, items } : r)));
+      if (!window.confirm('¿Sustituir la rutina «' + existing.name + '» y sus series por la plantilla original?')) return;
+      setRoutines((prev) => prev.map((r) => (r.id === existing.id ? { ...r, items, elapsedSec: 0 } : r)));
       setActiveRoutineId(existing.id);
     } else {
       const newId = `routine-${Date.now()}`;
@@ -456,29 +529,53 @@ export default function App() {
     });
   };
 
-  const copyRoutineSummary = () => {
+  const copyRoutineSummary = async () => {
     const lines = [`🔥 ${activeRoutine.name.toUpperCase()} - IRONHOME PRO`, ''];
     routineItems.forEach((item, i) => {
       const ex = exercisesById.get(item.exerciseId);
       if (!ex) return;
       lines.push(`${i + 1}. ${ex.name} (${ex.mainMuscleEs})`);
-      lines.push(`   ${item.sets} series × ${item.reps} reps | Peso: ${item.weight} | Descanso: ${item.restSec || 90}s`);
+      if (item.kind === 'cardio') {
+        lines.push([item.sets + ' series', item.reps, item.weight].filter(Boolean).join(' · '));
+        return;
+      }
+      lines.push(`   ${item.sets} series × ${item.reps} reps | Peso: ${item.weight} | Descanso: ${item.restSec ?? 90}s`);
     });
-    navigator.clipboard?.writeText(lines.join('\n'));
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+    } catch {
+      showToast('No se pudo copiar. Comprueba el permiso del portapapeles.');
+      return;
+    }
     setCopiedBanner(true);
     setTimeout(() => setCopiedBanner(false), 2000);
   };
 
+  const saveElapsed = (elapsedSec) => {
+    setRoutines(prev => prev.map(r => r.id === activeRoutine.id ? { ...r, elapsedSec } : r));
+  };
+
   const handleFinishGuidedWorkout = (sessionSummary) => {
-    setHistory((prev) => [sessionSummary, ...prev]);
+    const next = [sessionSummary, ...history];
+    try {
+      localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(next));
+    } catch {
+      window.alert('No se pudo guardar la sesión. Comprueba el espacio disponible y vuelve a intentarlo.');
+      return;
+    }
+    const achieved = records(sessionSummary, history);
+    setAwards(achieved);
+    setHistory(next);
+    saveElapsed(0);
     updateActiveRoutineItems((items) =>
-      items.map((it) => ({ ...it, completedSets: Array(it.sets).fill(false) }))
+      items.map((it) => ({ ...it, entries: [], completedSets: Array(it.sets).fill(false) }))
     );
     setGuidedModeOpen(false);
     setActiveTab('body');
-    showToast('¡Entrenamiento guardado! Mapa muscular actualizado');
+    if (!achieved.length) showToast('¡Entrenamiento guardado!');
   };
 
+  const todayRoutine = routines.find(r => r.id === plan[localDay()] && r.items.length);
   const routineTargetedMuscles = useMemo(() => {
     const primary = new Set();
     const secondary = new Set();
@@ -493,11 +590,6 @@ export default function App() {
     return { primary: Array.from(primary), secondary: Array.from(secondary) };
   }, [routineItems, exercisesById]);
 
-  const startTimer = (sec) => {
-    setTimerInitial(sec);
-    setTimerSeconds(sec);
-    setTimerRunning(true);
-  };
 
   const formatTime = (s) => {
     const mins = Math.floor(s / 60);
@@ -508,10 +600,10 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#050507] text-zinc-100 font-sans pb-28">
       {/* EPIC SPLASH SCREEN */}
-      {showSplash && <SplashScreen onDone={() => setShowSplash(false)} />}
+      {showSplash && <SplashScreen onDone={dismissSplash} />}
 
       {/* HEADER */}
-      <header className="sticky top-0 z-30 bg-[#050507]/85 backdrop-blur-xl border-b border-white/[0.06]">
+      <header className="pt-[env(safe-area-inset-top)] sticky top-0 z-30 bg-[#050507]/85 backdrop-blur-xl border-b border-white/[0.06]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
           <div
             onClick={() => setActiveTab('home')}
@@ -533,11 +625,12 @@ export default function App() {
           </div>
 
           {/* Desktop Navigation Pill */}
-          <div className="hidden sm:flex items-center gap-1 bg-zinc-950/90 p-1 rounded-full border border-white/[0.08] shadow-inner">
+          <div className="hidden lg:flex items-center gap-1 bg-zinc-950/90 p-1 rounded-full border border-white/[0.08] shadow-inner">
             {[
               { id: 'home', label: 'Inicio', icon: Home },
               { id: 'catalog', label: 'Catálogo', icon: LayoutGrid },
               { id: 'routine', label: 'Mi Rutina', icon: ListChecks, badge: routineItems.length },
+              { id: 'plan', label: 'Plan', icon: CalendarDays },
               { id: 'body', label: 'Cuerpo', icon: Activity, badge: history.length }
             ].map((tab) => {
               const Icon = tab.icon;
@@ -583,22 +676,28 @@ export default function App() {
         </div>
       </header>
 
+      {storageError && <p role="alert" className="p-3 text-center text-sm text-rose-200 bg-rose-950">
+        No se han guardado todos los cambios. Exporta una copia desde Cuerpo → Progreso antes de salir.
+      </p>}
       {/* TOAST */}
       {toastMsg && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-orange-500 text-black text-xs font-black shadow-2xl shadow-orange-500/40 border border-white/20">
+        <div role="status" className="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-orange-500 text-black text-xs font-black shadow-2xl shadow-orange-500/40 border border-white/20">
           {toastMsg}
         </div>
       )}
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-5">
         {/* LOADING / ERROR */}
+        {offline && <div role="status" className="flex items-center justify-between gap-2 mb-4 px-4 py-3 rounded-2xl bg-orange-400/10 text-orange-200 text-xs">
+          Catálogo local · Sin vídeos <button className="font-bold underline" onClick={fetchCatalog}>Reconectar</button>
+        </div>}
         {loading && (
           <div className="glass-card rounded-3xl p-14 flex flex-col items-center justify-center gap-3 text-center">
             <Loader2 className="w-9 h-9 text-orange-500 animate-spin" />
             <p className="font-display text-2xl font-bold uppercase tracking-wide text-white">
               Preparando tu gimnasio casero...
             </p>
-            <p className="text-xs text-zinc-400">Cargando 697 ejercicios en español y animaciones 3D.</p>
+            <p className="text-xs text-zinc-400">Cargando ejercicios en español y animaciones 3D.</p>
           </div>
         )}
 
@@ -615,6 +714,11 @@ export default function App() {
           </div>
         )}
 
+        {!loading && !error && activeTab === 'plan' && (
+          <Planner exercises={exercises} equipment={homeEquipment} history={history} routines={routines}
+            plan={plan} onPlan={assign} onOpen={openRoutine} onCreate={schedule} initialDate={planDate}/>
+        )}
+
         {/* ==================== INICIO (FLAGSHIP DASHBOARD) ==================== */}
         {!loading && !error && activeTab === 'home' && (
           <div className="flex flex-col gap-6 max-w-4xl mx-auto">
@@ -623,26 +727,26 @@ export default function App() {
               <div className="flex items-end justify-between gap-3">
                 <div>
                   <span className="text-[11px] font-bold uppercase tracking-widest text-orange-400">
-                    ENTRENAMIENTO EN CASA
+                    {new Date().toLocaleDateString('es-ES', {weekday:'long', day:'numeric', month:'long'})}
                   </span>
                   <h2 className="font-display text-4xl sm:text-5xl font-extrabold uppercase tracking-tight text-white leading-none mt-1">
-                    ¡A DARLE CAÑA HOY!
+                    Tu semana
                   </h2>
                 </div>
-                <div className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-zinc-900/90 border border-white/10">
+                <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-zinc-900/90 border border-white/10">
                   <Flame className="w-4 h-4 text-orange-500" />
-                  <span className="text-xs font-mono font-bold text-white">{history.length} sesiones</span>
+                  <span className="text-xs font-mono font-bold text-white">{weekStrip.filter(day => day.trained).length}/7 días</span>
                 </div>
               </div>
 
               <div className="grid grid-cols-7 gap-2.5">
                 {weekStrip.map((d) => (
-                  <div key={d.key} className="flex flex-col items-center gap-1.5">
+                  <button key={d.key} aria-label={'Plan del ' + d.key} onClick={() => {setPlanDate(d.key); setActiveTab('plan');}} className="flex flex-col items-center gap-1.5">
                     <div
                       className={`w-full h-1.5 rounded-full transition-all ${
                         d.trained
                           ? 'bg-gradient-to-r from-orange-500 to-rose-500 shadow-sm shadow-orange-500/50'
-                          : d.isToday
+                          : plan[d.key] ? 'bg-orange-400' : d.isToday
                           ? 'bg-white'
                           : 'bg-zinc-800/90'
                       }`}
@@ -654,11 +758,20 @@ export default function App() {
                     >
                       {d.isToday ? 'HOY' : `${d.label} ${d.dayNum}`}
                     </span>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
 
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => {setPlanDate(localDay()); setActiveTab('plan');}}
+                className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-orange-500/15 border border-orange-500/40 text-orange-300 font-bold text-sm p-3">
+                <Sparkles size={18}/> Generar entrenamiento
+              </button>
+              {todayRoutine && <button className="flex-1 rounded-2xl glass-card text-sm font-bold p-3" onClick={() => openRoutine(todayRoutine.id)}>
+                Hoy · {todayRoutine.name}
+              </button>}
+            </div>
             {/* CINEMATIC HERO CARD */}
             <div className="relative overflow-hidden rounded-[28px] border border-orange-500/35 bg-[#09090c] p-6 sm:p-8 shadow-2xl shadow-black/90 min-h-[265px] flex items-center">
               <img
@@ -672,7 +785,7 @@ export default function App() {
               <div className="relative z-10 w-full flex flex-col md:flex-row md:items-center justify-between gap-6">
                 <div className="flex flex-col gap-3 flex-1">
                   <span className="inline-flex items-center gap-1.5 self-start text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/35 backdrop-blur-md">
-                    <Star className="w-3 h-3 fill-orange-400 text-orange-400" /> ENTRENO DE HOY
+                    <Star className="w-3 h-3 fill-orange-400 text-orange-400" /> INICIO RÁPIDO
                   </span>
 
                   <div>
@@ -684,12 +797,12 @@ export default function App() {
                     </h3>
                     <div className="flex flex-wrap items-center gap-2 mt-3">
                       <span className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-md text-zinc-100 border border-white/10">
-                        {routineItems.length > 0 ? `${routineItems.length} ejercicios` : '6 ejercicios'}
+                        {routineItems.length > 0 ? `${routineItems.length} ejercicios` : `${suggested.length} ejercicios`}
                       </span>
                       <span className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-md text-zinc-100 border border-white/10">
                         {routineItems.length > 0
                           ? `${routineItems.reduce((a, b) => a + (b.sets || 0), 0)} series`
-                          : '45 min'}
+                          : `${suggested.reduce((sum, item) => sum + item.sets, 0)} series`}
                       </span>
                     </div>
                   </div>
@@ -701,7 +814,7 @@ export default function App() {
                           onClick={() => setGuidedModeOpen(true)}
                           className="px-7 py-3.5 rounded-full bg-gradient-to-r from-orange-500 to-rose-500 ember-glow hover:brightness-110 active:scale-[0.98] text-black text-xs font-black tracking-widest uppercase flex items-center gap-2 cursor-pointer transition"
                         >
-                          <Play className="w-4 h-4 fill-black" /> EMPEZAR AHORA
+                          <Play className="w-4 h-4 fill-black" /> {routineItems.some(it => it.completedSets.some(Boolean)) ? 'CONTINUAR' : 'EMPEZAR AHORA'}
                         </button>
                         <button
                           onClick={() => setActiveTab('routine')}
@@ -722,7 +835,7 @@ export default function App() {
                 </div>
 
                 {/* Illuminated Anatomical Muscle Stage */}
-                <div className="self-center md:self-auto bg-black/55 backdrop-blur-md border border-white/10 rounded-3xl px-4 py-3 shrink-0">
+                <div className="hidden md:block self-center md:self-auto bg-black/55 backdrop-blur-md border border-white/10 rounded-3xl px-4 py-3 shrink-0">
                   <MuscleMap
                     primaryMuscles={
                       routineItems.length > 0
@@ -742,7 +855,7 @@ export default function App() {
             </div>
 
             {/* 2 Clean Quick Action Glass Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <button
                 onClick={() => setActiveTab('catalog')}
                 className="glass-card hover:border-orange-500/45 rounded-2xl p-4 flex items-center justify-between gap-3 cursor-pointer transition active:scale-[0.99] text-left group"
@@ -840,14 +953,14 @@ export default function App() {
           <div className="flex flex-col gap-5">
             {/* Compact Top Search & Controls */}
             <div className="glass-card rounded-3xl p-3.5 flex flex-col gap-3">
-              <div className="flex flex-col sm:flex-row gap-2">
+              <div className="flex flex-col lg:flex-row gap-2">
                 <div className="relative flex-1">
                   <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Buscar ejercicio (press, dominadas, curl, sentadilla)..."
+                    aria-label="Buscar ejercicio" placeholder="Ejercicio, músculo o aparato"
                     className="w-full pl-10 pr-8 py-2.5 rounded-full bg-black/60 border border-white/10 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-orange-500"
                   />
                   {searchQuery && (
@@ -860,7 +973,7 @@ export default function App() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={() => setOnlyMyEquipment((v) => !v)}
                     className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap flex items-center gap-1.5 cursor-pointer transition border ${
@@ -870,7 +983,7 @@ export default function App() {
                     }`}
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    {onlyMyEquipment ? 'Mi equipo' : 'Todos (697)'}
+                    {onlyMyEquipment ? 'Mi equipo' : `Todos (${exercises.length})`}
                   </button>
 
                   <select
@@ -892,11 +1005,18 @@ export default function App() {
                         : 'bg-black/50 text-zinc-400 border-white/10'
                     }`}
                   >
-                    {showBodyMap ? 'Ocultar mapa' : 'Mapa SVG'}
+                    {showBodyMap ? 'Ocultar mapa' : 'Mapa muscular'}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={onlyFavorites}
+                    onClick={() => setOnlyFavorites(v => !v)}
+                    className="flex gap-2 items-center rounded-full px-4 py-2 text-xs font-bold border border-white/15 text-zinc-300 aria-pressed:border-rose-400/50 aria-pressed:bg-rose-500/15 aria-pressed:text-rose-300"
+                  >
+                    <Heart size={16} fill={onlyFavorites ? 'currentColor' : 'none'} /> Favoritos · {favorites.length}
                   </button>
                 </div>
               </div>
-
               {/* Equipment multi-select pills with counts (combine e.g. Máquina multiusos + Banco de pesas) */}
               <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
                 <button
@@ -968,10 +1088,10 @@ export default function App() {
                       Filtrar por músculo
                     </span>
                     <span className="text-xs text-zinc-400">
-                      <strong className="text-white font-mono">{filteredExercises.length}</strong> resultados
+                      <strong className="text-white font-mono">{filteredExercises.length}</strong> {filteredExercises.length === 1 ? "resultado" : "resultados"}
                     </span>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex overflow-x-auto sm:flex-wrap gap-1.5 no-scrollbar [&>button]:shrink-0">
                     {muscleOptions.map((grp) => {
                       const label = grp === 'Todos' ? 'Todos' : muscleLabelsEs[grp] || grp;
                       const count = grp === 'Todos' ? homeFilteredPool.length : muscleCounts[grp] || 0;
@@ -1000,13 +1120,14 @@ export default function App() {
                   </div>
                 </div>
 
-                {(selectedMuscle !== 'Todos' || selectedEquips.length > 0 || selectedDifficulty !== 'Todos' || searchQuery) && (
+                {(selectedMuscle !== 'Todos' || selectedEquips.length > 0 || selectedDifficulty !== 'Todos' || searchQuery || onlyFavorites) && (
                   <div className="pt-2 border-t border-white/6 flex justify-end">
                     <button
                       onClick={() => {
                         setSelectedMuscle('Todos');
                         setSelectedEquips([]);
                         setSelectedDifficulty('Todos');
+                        setOnlyFavorites(false);
                         setSearchQuery('');
                       }}
                       className="text-xs font-bold text-orange-400 hover:underline cursor-pointer"
@@ -1023,7 +1144,7 @@ export default function App() {
               <div className="glass-card rounded-3xl p-12 text-center flex flex-col items-center gap-2">
                 <Search className="w-8 h-8 text-zinc-600" />
                 <p className="text-sm font-bold text-zinc-200">No hay ejercicios con estos filtros</p>
-                <p className="text-xs text-zinc-500">Prueba a quitar algún filtro o cambiar a «Todos (697)».</p>
+                <p className="text-xs text-zinc-500">{onlyFavorites && !favorites.length ? 'Pulsa el corazón de un ejercicio para guardarlo aquí.' : 'Prueba a quitar algún filtro o cambiar a «Todos».'}</p>
               </div>
             ) : (
               <>
@@ -1041,7 +1162,7 @@ export default function App() {
                         }`}
                       >
                         {/* Thumbnail with floating quick-add circular button */}
-                        <div className="relative aspect-[16/10] bg-black overflow-hidden flex items-center justify-center">
+                        <div className={ex.posterUrl ? "relative aspect-[16/10] bg-black overflow-hidden flex items-center justify-center" : "relative h-14 overflow-hidden"}>
                           {ex.posterUrl ? (
                             <img
                               src={ex.posterUrl}
@@ -1049,9 +1170,7 @@ export default function App() {
                               loading="lazy"
                               className="w-full h-full object-contain bg-black group-hover:scale-105 transition duration-500"
                             />
-                          ) : (
-                            <Video className="w-8 h-8 text-zinc-700" />
-                          )}
+                          ) : null}
                           <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#0e0e12] to-transparent pointer-events-none" />
 
                           <span className="absolute top-2.5 left-2.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/75 backdrop-blur-md text-rose-300 border border-rose-500/30">
@@ -1074,15 +1193,23 @@ export default function App() {
                             {added ? <Check className="w-4 h-4 stroke-[3]" /> : <Plus className="w-4 h-4 stroke-[2.5]" />}
                           </button>
 
-                          <span className="absolute bottom-2 right-2.5 text-[10px] font-medium px-2 py-0.5 rounded-full bg-black/70 text-zinc-300 border border-white/10">
+                          <span className={`absolute ${ex.posterUrl ? "bottom-2 right-2.5" : "top-3 right-16"} text-[10px] font-medium px-2 py-0.5 rounded-full bg-black/70 text-zinc-300 border border-white/10`}>
                             {ex.difficultyEs}
                           </span>
                         </div>
 
                         <div className="px-4 pb-4 pt-2 flex flex-col gap-2">
-                          <h3 className="font-bold text-sm text-white leading-snug line-clamp-2 group-hover:text-orange-400 transition">
-                            {ex.name}
-                          </h3>
+                          <div className="flex items-center justify-between gap-2">
+                            <button className="text-left font-bold text-sm text-white leading-snug hover:text-orange-400">{ex.name}</button>
+                            <button aria-label={'Favorito: ' + ex.name} aria-pressed={favorites.includes(ex.id)}
+                              onClick={event => {
+                                event.stopPropagation();
+                                setFavorites(ids => ids.includes(ex.id) ? ids.filter(id => id !== ex.id) : [...ids, ex.id]);
+                              }}
+                              className="grid place-items-center size-11 shrink-0 rounded-full bg-white/5 text-zinc-400 aria-pressed:text-rose-400 aria-pressed:bg-rose-500/15">
+                              <Heart size={19} fill={favorites.includes(ex.id) ? 'currentColor' : 'none'} />
+                            </button>
+                          </div>
                           <div className="flex flex-wrap gap-1.5">
                             {ex.equipmentEs.slice(0, 3).map((eq) => (
                               <span
@@ -1114,7 +1241,7 @@ export default function App() {
 
             {/* Floating Sticky Routine Pill when exercises are marked */}
             {routineItems.length > 0 && (
-              <div className="fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-30">
+              <div className="hidden lg:block fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-30">
                 <button
                   onClick={() => setActiveTab('routine')}
                   className="px-5 py-3 rounded-full bg-gradient-to-r from-orange-500 to-rose-500 ember-glow text-black text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer active:scale-95 transition"
@@ -1275,15 +1402,14 @@ export default function App() {
                     {timerSeconds > 0 && (
                       <>
                         <button
-                          onClick={() => setTimerRunning((r) => !r)}
+                          onClick={toggle}
                           className="p-2 rounded-full bg-orange-500/20 text-orange-300 cursor-pointer"
                         >
                           {timerRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                         </button>
                         <button
                           onClick={() => {
-                            setTimerRunning(false);
-                            setTimerSeconds(0);
+                            startTimer(0);
                           }}
                           className="p-2 rounded-full bg-zinc-900 text-zinc-400 hover:text-white cursor-pointer"
                         >
@@ -1351,6 +1477,7 @@ export default function App() {
                 {routineItems.map((item, idx) => {
                   const ex = exercisesById.get(item.exerciseId);
                   if (!ex) return null;
+                  const swaps = alternatives(ex, exercises, homeEquipment, routineItems);
                   const doneCount = (item.completedSets || []).filter(Boolean).length;
 
                   return (
@@ -1411,6 +1538,11 @@ export default function App() {
                         </div>
                       </div>
 
+                      {swaps.length > 0 && <select aria-label={'Sustituir ' + ex.name} value="" onChange={event => replaceExercise(idx, event.target.value)}
+                        className="w-full rounded-xl bg-zinc-900 p-3 text-xs font-bold text-orange-300 border border-white/10">
+                        <option value="">Cambiar ejercicio · {swaps.length} alternativas</option>
+                        {swaps.map(other => <option key={other.id} value={other.id}>{other.name} · {other.equipmentEs.join(', ')}</option>)}
+                      </select>}
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         <label className="flex flex-col gap-1 bg-black/45 border border-white/8 rounded-2xl px-3 py-2">
                           <span className="text-[9px] uppercase tracking-widest text-zinc-500 font-bold">Series</span>
@@ -1424,19 +1556,19 @@ export default function App() {
                           />
                         </label>
                         <label className="flex flex-col gap-1 bg-black/45 border border-white/8 rounded-2xl px-3 py-2">
-                          <span className="text-[9px] uppercase tracking-widest text-zinc-500 font-bold">Reps</span>
+                          <span className="text-[9px] uppercase tracking-widest text-zinc-500 font-bold">{item.kind === 'cardio' ? 'Tiempo' : 'Reps'}</span>
                           <input
                             type="text"
-                            value={item.reps}
+                            placeholder={item.kind === 'cardio' ? 'Ej. 15 min' : ''} value={item.reps}
                             onChange={(e) => updateRoutineItem(item.exerciseId, 'reps', e.target.value)}
                             className="bg-transparent text-sm font-mono font-bold text-white focus:outline-none"
                           />
                         </label>
                         <label className="flex flex-col gap-1 bg-black/45 border border-white/8 rounded-2xl px-3 py-2">
-                          <span className="text-[9px] uppercase tracking-widest text-zinc-500 font-bold">Peso</span>
+                          <span className="text-[9px] uppercase tracking-widest text-zinc-500 font-bold">{item.kind === 'cardio' ? 'Distancia' : 'Peso / carga'}</span>
                           <input
                             type="text"
-                            value={item.weight}
+                            placeholder={item.kind === 'cardio' ? 'Ej. 3 km' : ''} value={item.weight}
                             onChange={(e) => updateRoutineItem(item.exerciseId, 'weight', e.target.value)}
                             className="bg-transparent text-sm font-mono font-bold text-white focus:outline-none"
                           />
@@ -1445,11 +1577,11 @@ export default function App() {
                           <span className="text-[9px] uppercase tracking-widest text-zinc-500 font-bold">Descanso (s)</span>
                           <input
                             type="number"
-                            min={15}
+                            min={0}
                             max={300}
                             step={15}
-                            value={item.restSec || 90}
-                            onChange={(e) => updateRoutineItem(item.exerciseId, 'restSec', Number(e.target.value) || 60)}
+                            value={item.restSec ?? 90}
+                            onChange={(e) => updateRoutineItem(item.exerciseId, 'restSec', Math.max(0, Math.min(300, Number(e.target.value))))}
                             className="bg-transparent text-sm font-mono font-bold text-white focus:outline-none"
                           />
                         </label>
@@ -1490,18 +1622,42 @@ export default function App() {
         {/* ==================== CUERPO & PROGRESO ==================== */}
         {!loading && !error && activeTab === 'body' && (
           <div className="max-w-3xl mx-auto">
+            {awards.length > 0 && <div role="status" className="record-banner mb-5 rounded-3xl p-5 bg-orange-400 text-black">
+              <h3 className="flex items-center gap-2 text-xl font-black"><Trophy/> ¡Nuevo récord de carga!</h3>
+              {awards.map((a,i) => <p key={i} className="font-bold">{a.name} · {a.old} → {a.load} kg</p>)}
+              <button className="mt-2 underline" onClick={() => setAwards([])}>Cerrar</button>
+            </div>}
             <HistoryView
+              measurements={measurements}
+              saveMeasurements={next => persist(STORAGE_KEYS.MEASUREMENTS, next, setMeasurements)}
+              backup={<Backup data={{
+                ROUTINES: routines, ACTIVE_ROUTINE_ID: activeRoutine.id, HOME_EQUIP: homeEquipment,
+                ONLY_HOME: onlyMyEquipment, HISTORY: history, FAVORITES: favorites, PLAN: plan, MEASUREMENTS: measurements
+              }}/>}
               history={history}
               muscleLabelsEs={muscleLabelsEs}
               onSelectMuscleFromBody={(m) => {
                 setSelectedMuscle(m);
                 setActiveTab('catalog');
               }}
-              onDeleteSession={(id) => setHistory((prev) => prev.filter((s) => s.id !== id))}
-              onClearHistory={() => setHistory([])}
+              onDeleteSession={id => {
+                if (confirm('¿Eliminar esta sesión del historial?')) {
+                  setAwards([]);
+                  setHistory(prev => prev.filter(s => s.id !== id));
+                }
+              }}
+              onClearHistory={() => {
+                if (confirm('¿Borrar todo el historial? También se perderán las gráficas y marcas de fuerza.')) {
+                  setAwards([]);
+                  setHistory([]);
+                }
+              }}
             />
           </div>
         )}
+        <footer className="text-center text-xs text-zinc-400 mt-8">
+          Datos adaptados de <a className="underline" href="https://movekit.com">MoveKit</a> · <a className="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+        </footer>
       </main>
 
       {/* ==================== MODAL: MI GIMNASIO EN CASA ==================== */}
@@ -1554,6 +1710,7 @@ export default function App() {
                 return (
                   <button
                     key={eqKey}
+                    aria-pressed={active}
                     onClick={() => toggleHomeEquipmentItem(eqKey)}
                     className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition border flex items-center gap-1.5 ${
                       active
@@ -1593,7 +1750,7 @@ export default function App() {
           onClick={() => setModalExercise(null)}
         >
           <div
-            className="glass-card w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl p-5 flex flex-col gap-4 max-h-[92vh] overflow-y-auto"
+            className="glass-card w-full sm:max-w-3xl rounded-t-3xl sm:rounded-3xl p-5 flex flex-col gap-4 max-h-[92vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -1641,11 +1798,11 @@ export default function App() {
               </button>
             </div>
 
-            <VideoPlayer
+            {modalExercise.videoUrl && <VideoPlayer
               src={modalExercise.videoUrl}
               poster={modalExercise.posterUrl}
               title={modalExercise.name}
-            />
+            />}
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center bg-black/50 rounded-3xl p-4 border border-white/8">
               <div className="sm:col-span-7 flex flex-col gap-1.5">
@@ -1701,19 +1858,26 @@ export default function App() {
           routineName={activeRoutine.name}
           items={routineItems}
           exercisesById={exercisesById}
+          history={history}
           onToggleSet={toggleCompletedSet}
           onUpdateItem={updateRoutineItem}
           onFinishWorkout={handleFinishGuidedWorkout}
-          onClose={() => setGuidedModeOpen(false)}
+          circuit={activeRoutine.circuit}
+          initialElapsed={activeRoutine.elapsedSec || 0}
+          onClose={elapsed => {
+            saveElapsed(elapsed);
+            setGuidedModeOpen(false);
+          }}
         />
       )}
 
       {/* FLOATING PILL MOBILE BOTTOM NAV */}
-      <nav className="sm:hidden fixed bottom-3 left-3 right-3 z-30 bg-[#101015]/92 backdrop-blur-xl border border-white/12 rounded-full px-2 py-1.5 flex items-center justify-around shadow-2xl shadow-black/90">
+      <nav className="lg:hidden fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-30 bg-[#101015]/92 backdrop-blur-xl border border-white/12 rounded-full px-2 py-1.5 flex items-center justify-around shadow-2xl shadow-black/90">
         {[
           { id: 'home', label: 'Inicio', icon: Home },
           { id: 'catalog', label: 'Catálogo', icon: LayoutGrid },
           { id: 'routine', label: 'Rutina', icon: ListChecks, badge: routineItems.length },
+          { id: 'plan', label: 'Plan', icon: CalendarDays },
           { id: 'body', label: 'Cuerpo', icon: Activity }
         ].map((tab) => {
           const Icon = tab.icon;
@@ -1722,7 +1886,7 @@ export default function App() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`relative flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-full text-[10px] font-bold cursor-pointer transition ${
+              className={`relative flex flex-col items-center gap-0.5 flex-1 py-2 rounded-full text-[11px] font-bold cursor-pointer transition ${
                 active ? 'bg-white/12 text-orange-400' : 'text-zinc-400'
               }`}
             >

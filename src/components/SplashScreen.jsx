@@ -5,7 +5,7 @@ export default function SplashScreen({ onDone }) {
   const [fadingOut, setFadingOut] = useState(false);
 
   useEffect(() => {
-    const duration = 2600;
+    const duration = 700;
     const start = performance.now();
     let rafId;
 

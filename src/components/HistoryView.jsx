@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { Flame, Calendar, CheckCircle2, Clock, Trash2, Trophy, Calculator, RotateCw, Activity } from 'lucide-react';
+import { describeSet } from '../utils/workout.mjs';
+import Progress from './Progress';
 import MuscleMap from './MuscleMap';
 import { MUSCLE_ES_FALLBACK } from '../data/muscles';
 
 const DAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-const TOTAL_MAJOR_MUSCLES = 14;
+const TOTAL_MAJOR_MUSCLES = Object.keys(MUSCLE_ES_FALLBACK).length;
 
 function toLocalDateKey(date) {
   const d = new Date(date);
@@ -12,7 +14,7 @@ function toLocalDateKey(date) {
 }
 
 export default function HistoryView({
-  history,
+  history, measurements, saveMeasurements, backup,
   muscleLabelsEs = MUSCLE_ES_FALLBACK,
   onSelectMuscleFromBody,
   onDeleteSession,
@@ -52,7 +54,8 @@ export default function HistoryView({
       }
     });
 
-    const freshCount = Math.max(0, TOTAL_MAJOR_MUSCLES - fatiguedSet.size);
+    fatiguedSet.forEach(m => recoveringSet.delete(m));
+    const freshCount = Object.keys(MUSCLE_ES_FALLBACK).filter(m => !fatiguedSet.has(m) && !recoveringSet.has(m)).length;
     return {
       daysSince,
       fatigued: Array.from(fatiguedSet),
@@ -119,9 +122,10 @@ export default function HistoryView({
           </p>
         </div>
 
-        <div className="flex items-center gap-1 bg-zinc-950 p-1 rounded-full border border-white/10 self-start">
+        <div className="grid grid-cols-2 lg:flex gap-1 bg-zinc-950 p-1 rounded-2xl border border-white/10">
           {[
             { id: 'recovery', label: 'Recuperación', icon: Activity },
+            { id: 'progress', label: 'Progreso', icon: Trophy },
             { id: '1rm', label: '1RM', icon: Calculator },
             { id: 'log', label: `Historial (${history.length})`, icon: Calendar }
           ].map((tab) => {
@@ -143,6 +147,7 @@ export default function HistoryView({
         </div>
       </div>
 
+      {subTab === 'progress' && <Progress history={history} measurements={measurements} save={saveMeasurements}>{backup}</Progress>}
       {/* === SUBTAB: RECOVERY BODY MAP (Fitbod style) === */}
       {subTab === 'recovery' && (
         <>
@@ -161,7 +166,7 @@ export default function HistoryView({
                   {recoveryInfo.freshCount}
                 </div>
                 <div className="text-[10px] uppercase tracking-widest text-zinc-400 font-bold mt-1.5">
-                  Grupos musculares frescos
+                  Grupos sin entrenar en 96 h
                 </div>
               </div>
             </div>
@@ -184,20 +189,25 @@ export default function HistoryView({
               </button>
             </div>
 
-            {recoveryInfo.fatigued.length > 0 ? (
+            {recoveryInfo.fatigued.length + recoveryInfo.recovering.length > 0 ? (
               <div className="flex flex-wrap justify-center gap-1.5">
                 {recoveryInfo.fatigued.map((m) => (
                   <span
                     key={m}
                     className="text-[11px] font-bold px-3 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30"
                   >
-                    {muscleLabelsEs[m] || m} · recuperando
+                    {muscleLabelsEs[m] || m} · últimas 48 h
+                  </span>
+                ))}
+                {recoveryInfo.recovering.map(m => (
+                  <span key={m} className="text-[11px] font-bold px-3 py-1 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                    {muscleLabelsEs[m] || m} · 48–96 h
                   </span>
                 ))}
               </div>
             ) : (
               <p className="text-xs text-zinc-500 text-center max-w-sm">
-                Toca cualquier músculo del cuerpo para ver sus ejercicios. Al completar sesiones guiadas, el mapa mostrará qué zonas están en recuperación.
+                Toca un músculo para ver sus ejercicios. El mapa destaca los grupos registrados en las últimas 96 horas.
               </p>
             )}
           </div>
@@ -401,7 +411,10 @@ export default function HistoryView({
                             key={`${ex.exerciseId}-${idx}`}
                             className="text-[11px] px-2.5 py-0.5 rounded-full bg-black/50 text-zinc-300 border border-white/8"
                           >
-                            {ex.name} · {ex.setsDone}/{ex.setsPlanned} ({ex.reps})
+                            {ex.name} · {ex.setsDone}/{ex.setsPlanned}
+                            <span className="block text-zinc-400">
+                              {ex.entries?.map(s => describeSet(s, ex.kind)).join(' · ') || [ex.reps, ex.weight].filter(Boolean).join(' × ')}
+                            </span>
                           </span>
                         ))}
                       </div>
