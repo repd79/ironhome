@@ -1,0 +1,82 @@
+import React, { useState } from 'react';
+import { Chips, useBack } from '../ui.jsx';
+import { EQUIPMENT, PRESETS, canDo, imageOf } from '../lib/equipment.mjs';
+import { ZONES, generate, screening } from '../lib/generator.mjs';
+
+export default function Onboarding({ exercises, initial, onDone, onSkip }) {
+  const [step, setStep] = useState(0);
+  const [p, setP] = useState(initial ?? { owned: PRESETS.cuerpo.items, level: 'principiante', goal: 'musculo', days: 3, minutes: 45, age: '', symptoms: false, condition: false, active: true, pregnant: false, clearance: false });
+  const set = patch => setP(old => ({ ...old, ...patch }));
+  useBack(() => (step ? setStep(step - 1) : onSkip()));
+  const count = Object.values(exercises).filter(e => canDo(e, p.owned)).length;
+  const blocked = screening({ ...p, age: Number(p.age) || 0 });
+
+  const finish = () => {
+    if (blocked) return onDone({ ...p, blocked }, null);
+    onDone({ ...p, blocked: null }, generate({ exercises, ...p }));
+  };
+
+  return (
+    <div className="page">
+      <header className="bar">
+        <button className="icon" onClick={() => (step ? setStep(step - 1) : onSkip())} aria-label="Volver">‹</button>
+        <span className="muted">Paso {step + 1} de 3</span>
+        <button className="link" onClick={onSkip}>Decidir luego</button>
+      </header>
+      <main>
+        {step === 0 && <>
+          <h1>¿Con qué entrenas?</h1>
+          <Chips label="Atajos" options={Object.entries(PRESETS).map(([k, v]) => [k, v.name])}
+            value={Object.keys(PRESETS).find(k => String(PRESETS[k].items) === String(p.owned))} onChange={k => set({ owned: PRESETS[k].items })} />
+          <div className="equip">
+            {Object.entries(EQUIPMENT).map(([k, name]) => (
+              <button key={k} aria-pressed={p.owned.includes(k)} onClick={() => set({ owned: p.owned.includes(k) ? p.owned.filter(x => x !== k) : [...p.owned, k] })}>
+                {imageOf(k) ? <img src={`./equipo/${imageOf(k)}-on.webp`} alt="" /> : <i className="noimg" />}
+                <span>{name}</span>
+              </button>
+            ))}
+          </div>
+        </>}
+        {step === 1 && <>
+          <h1>Tu objetivo</h1>
+          <Chips label="Objetivo" value={p.goal} onChange={goal => set({ goal })} options={[['musculo', 'Músculo'], ['fuerza', 'Fuerza'], ['salud', 'Salud general'], ['grasa', 'Perder grasa']]} />
+          <h3>Nivel</h3>
+          <Chips label="Nivel" value={p.level} onChange={level => set({ level })} options={[['principiante', 'Menos de 6 meses'], ['intermedio', '6 meses a 2 años'], ['avanzado', 'Más de 2 años']]} />
+          <h3>Días por semana</h3>
+          <Chips label="Días" value={p.days} onChange={days => set({ days })} options={[1, 2, 3, 4, 5].map(n => [n, String(n)])} />
+          {p.days === 5 && p.level === 'principiante' && <p className="muted">Con menos de 6 meses de práctica te preparo 4 días.</p>}
+          {p.days >= 4 && p.level === 'principiante' && <p className="muted">La guía de la ACSM aconseja 2 o 3 días a quien empieza.</p>}
+          <h3>Minutos por sesión</h3>
+          <Chips label="Minutos" value={p.minutes} onChange={minutes => set({ minutes })} options={[20, 30, 45, 60].map(n => [n, `${n} min`])} />
+        </>}
+        {step === 2 && <>
+          <h1>Sobre ti</h1>
+          <label className="field">Tu edad<input inputMode="numeric" value={p.age} onChange={e => set({ age: e.target.value.replace(/\D/g, '') })} /></label>
+          <label className="field">Tu peso, en kg<input inputMode="decimal" value={p.weight ?? ''} onChange={e => set({ weight: e.target.value.replace(',', '.').replace(/[^\d.]/g, '') })} /></label>
+          <p className="muted">Sirve para calcular la carga en tus articulaciones y tu plan de comidas. No sale de este dispositivo.</p>
+          {[['symptoms', 'Tengo dolor en el pecho, mareos, desmayos, ahogo con poco esfuerzo, palpitaciones o tobillos hinchados'],
+            ['condition', 'Tengo una enfermedad del corazón, diabetes o del riñón'],
+            ['active', 'Ya hago ejercicio con regularidad'],
+            ['pregnant', 'Estoy embarazada'],
+            ['recent', 'Me han operado, he dado a luz o me he lesionado hace poco'],
+            ['frail', 'Me caigo a veces o me siento frágil'],
+            ['clearance', 'Tengo permiso médico para hacer ejercicio']].map(([k, text]) => (
+            <label key={k} className="check"><input type="checkbox" checked={Boolean(p[k])} onChange={e => set({ [k]: e.target.checked })} />{text}</label>
+          ))}
+          <h3>¿Te molesta alguna zona?</h3>
+          <Chips wrap label="Zona que molesta" value={p.zones ?? []} onChange={z => set({ zones: (p.zones ?? []).includes(z) ? p.zones.filter(x => x !== z) : [...(p.zones ?? []), z] })} options={Object.entries(ZONES)} />
+          {p.zones?.length > 0 && <p className="muted">La rutina nueva evitará los ejercicios que más la cargan. Si el dolor es nuevo, punzante, con hinchazón u hormigueo, consulta antes.</p>}
+          {p.frail && <p className="warn">Entrena con alguien delante o con supervisión, y con un apoyo cerca.</p>}
+          {Number(p.age) >= 65 && <p className="muted">Te preparo 3 días como mucho, con pesos ligeros y ejercicios de equilibrio.</p>}
+          {p.pregnant && p.clearance && <p className="warn">Esfuerzo moderado y sin aguantar la respiración. Para y consulta si hay sangrado, pérdida de líquido, dolor en el pecho, mareo, falta de aire que no se pasa, contracciones dolorosas o dolor en la pantorrilla.</p>}
+          {p.age && blocked && <p className="warn">{blocked}</p>}
+        </>}
+      </main>
+      <footer className="foot">
+        {step < 2
+          ? <button className="primary" onClick={() => setStep(step + 1)}>Seguir{step === 0 ? ` · ${count} ejercicios` : ''}</button>
+          : <button className="primary" disabled={!p.age || !(Number(p.weight) >= 30 && Number(p.weight) <= 300)} onClick={finish}>{blocked && p.age ? 'Entrar sin plan' : 'Crear mi rutina'}</button>}
+      </footer>
+    </div>
+  );
+}

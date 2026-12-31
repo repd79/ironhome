@@ -38,4 +38,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- El fin del descanso tiene que avisar a su hora. Google Play revisa este permiso. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 </manifest>

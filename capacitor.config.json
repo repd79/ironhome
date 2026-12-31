@@ -1,6 +1,6 @@
 {
-  "appId": "com.ironhome.workout",
-  "appName": "IronHome Workout",
+  "appId": "com.ironheim.app",
+  "appName": "Ironheim",
   "webDir": "dist",
   "server": {
     "androidScheme": "https"

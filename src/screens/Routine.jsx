@@ -1,0 +1,86 @@
+import React, { useState } from 'react';
+import { NumInput, Page, Sheet, useUI } from '../ui.jsx';
+import { Thumb } from '../viewer.jsx';
+import { ExerciseList } from './Exercises.jsx';
+import { patternOf } from '../lib/progression.mjs';
+import { removeAt } from '../lib/session.mjs';
+import { prescription } from '../lib/generator.mjs';
+
+const newId = () => `d${Date.now()}${Math.floor(Math.random() * 1000)}`;
+
+export default function Routine({ plan, setPlan, exercises, profile, favorites, onInfo, onSetup }) {
+  const { undoable } = useUI();
+  const [open, setOpen] = useState(plan.days[0]?.id);
+  const [adding, setAdding] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const day = plan.days.find(d => d.id === open) ?? plan.days[0];
+
+  const change = (next, message) => { if (message) { const before = plan; undoable(message, () => setPlan(before)); } setPlan(next); };
+  const setDay = (patch, message) => change({ ...plan, days: plan.days.map(d => (d.id === day.id ? { ...d, ...patch } : d)) }, message);
+  const setItem = (i, patch) => setDay({ items: day.items.map((x, n) => (n === i ? { ...x, ...patch } : x)) });
+  const move = (i, by) => { const items = [...day.items]; const [x] = items.splice(i, 1); items.splice(i + by, 0, { ...x, link: false }); if (i > 0) items[i - 1] = { ...items[i - 1], link: false }; setDay({ items }); };
+  const addDay = copy => {
+    const d = { id: newId(), name: copy ? `${day.name} (copia)` : `Día ${plan.days.length + 1}`, items: copy ? day.items.map(i => ({ ...i })) : [] };
+    change({ ...plan, days: [...plan.days, d] });
+    setOpen(d.id);
+  };
+
+  return (
+    <main>
+      <h1>Mi rutina</h1>
+      <div className="chips">
+        {plan.days.map(d => <button key={d.id} aria-pressed={d.id === day?.id} onClick={() => setOpen(d.id)}>{d.name}</button>)}
+        <button onClick={() => addDay(false)}>+ Día</button>
+      </div>
+      {plan.missing?.includes('tironH') && plan.missing.includes('tironV') && <p className="warn">Sin barra, gomas, TRX ni mancuernas la espalda no se puede entrenar bien.</p>}
+      {day && <>
+        <label className="field">Nombre del día<input value={day.name} onChange={e => setDay({ name: e.target.value })} /></label>
+        {day.items.map((item, i) => {
+          const e = exercises[item.key];
+          if (!e) return null;
+          return (
+            <section className="card" key={`${item.key}-${i}`}>
+              <button className="bare" onClick={() => onInfo(item.key)}><Thumb exercise={item.key} /><span><b>{e.name}</b><small>{e.material}</small></span></button>
+              <div className="nums">
+                {[['Series', item.sets, v => setItem(i, { sets: v }), 1, 10], ['Desde', item.reps[0], v => setItem(i, { reps: [v, Math.max(v, item.reps[1])] }), 1, 100],
+                  ['Hasta', item.reps[1], v => setItem(i, { reps: [Math.min(v, item.reps[0]), v] }), 1, 100], ['Descanso', item.rest, v => setItem(i, { rest: v }), 0, 600]].map(([name, value, apply, min, max]) => (
+                  <label key={name}>{name}<NumInput value={value} min={min} max={max} onChange={apply} /></label>
+                ))}
+              </div>
+              <div className="row">
+                <button className="icon" disabled={!i} onClick={() => move(i, -1)} aria-label="Subir">↑</button>
+                <button className="icon" disabled={i === day.items.length - 1} onClick={() => move(i, 1)} aria-label="Bajar">↓</button>
+                <button onClick={() => setDay({ items: removeAt(day.items, i) }, `Quitado: ${e.name}`)}>Quitar</button>
+              </div>
+              {i < day.items.length - 1 && <button aria-pressed={Boolean(item.link)} onClick={() => setItem(i, { link: !item.link })}>{item.link ? 'En superserie con el siguiente' : 'Unir con el siguiente (superserie)'}</button>}
+            </section>
+          );
+        })}
+        <button className="wide" onClick={() => setAdding(true)}>+ Añadir ejercicio</button>
+        <div className="row">
+          <button onClick={() => addDay(true)}>Duplicar día</button>
+          <button className="danger" onClick={() => change({ ...plan, next: 0, days: plan.days.filter(d => d.id !== day.id) }, `Borrado: ${day.name}`)}>Borrar día</button>
+        </div>
+      </>}
+      <button className="wide" onClick={() => (plan.days.length ? setConfirm(true) : onSetup())}>Generar rutina nueva</button>
+      {confirm && (
+        <Sheet title="¿Rehacer la rutina?" onClose={() => setConfirm(false)}>
+          <p>Sustituye los días actuales. Tu historial no cambia.</p>
+          <button className="primary" onClick={() => { setConfirm(false); onSetup(); }}>Seguir</button>
+          <button onClick={() => setConfirm(false)}>Cancelar</button>
+        </Sheet>
+      )}
+      {adding && day && (
+        <Page title="Añadir ejercicio" onClose={() => setAdding(false)}>
+          <main>
+            <ExerciseList exercises={exercises} owned={profile.owned} favorites={favorites} onInfo={onInfo} action="Añadir" onPick={key => {
+              const p = prescription(key, patternOf(key), profile.goal, profile.level);
+              setDay({ items: [...day.items, { key, sets: 3, ...p }] });
+              setAdding(false);
+            }} />
+          </main>
+        </Page>
+      )}
+    </main>
+  );
+}
