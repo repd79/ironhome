@@ -437,3 +437,33 @@ test('la etiqueta leída con la cámara da los valores por 100 g', async () => {
   assert.equal(readLabel([]), null);
   assert.equal(readLabel([['Hola', 0, 0, 50, 0, 20], ['mundo', 60, 0, 120, 0, 20]]).found, 0);
 });
+
+test('marcar frutos secos quita también el cacahuete, y se puede devolver', async () => {
+  const { toggleAvoid } = await import('../src/lib/nutrition.mjs');
+  const both = toggleAvoid([], 'frutos');
+  assert.deepEqual(both, ['frutos', 'cacahuete']);
+  assert.ok(RECIPES.filter(r => allowed(r, { avoid: both })).every(r => !('cacahuete' in r.items) && !('nueces' in r.items)));
+  assert.deepEqual(toggleAvoid(both, 'cacahuete'), ['frutos']);
+  assert.deepEqual(toggleAvoid(both, 'nada'), []);
+});
+
+test('a quien come de todo no le toca comida vegana de sustitución si hay otra cosa', () => {
+  for (const goal of ['perder', 'ganar', 'mantener']) for (const avoid of [[], ['frutos', 'cacahuete']]) {
+    const p = { sex: 'mujer', age: 58, height: 160, weight: 71, activity: 1.4, goal, diet: 'todo', avoid }, week = weekPlan(p, targets(p));
+    const odd = week.flatMap(d => Object.values(d)).filter(id => ['tofu', 'texturizada', 'protguis'].some(f => f in RECIPES.find(r => r.id === id).items));
+    assert.ok(odd.length <= 1, `${goal}: ${odd}`);
+  }
+});
+
+test('un producto sin foto enseña un envase acorde, y la imagen existe', async () => {
+  const { packOf } = await import('../src/lib/pack.mjs');
+  for (const [name, pack] of [['Yogur de avena', 'tarro'], ['Galletas con leche', 'caja'], ['Leche entera', 'botella'], ['Ensalada de mi madre', 'plato'], ['Nueces', 'bolsa'], ['', 'bolsa'], [undefined, 'bolsa'], ['Lasaña', 'caja'], ['Infusión', 'caja'], ['Queso de leche cruda', 'bolsa'], ['Atún claro en aceite de oliva', 'bolsa']]) assert.equal(packOf(name), pack, name);
+  for (const p of ['bolsa', 'caja', 'tarro', 'botella', 'plato']) assert.ok(fs.existsSync(new URL(`../public/producto/${p}.webp`, import.meta.url)), p);
+  assert.ok(read('supermercado.json').every(x => !/&\w+;/.test(x[1] + x[2])));
+});
+
+test('todo el material tiene su imagen y su modelo 3D', async () => {
+  const { EQUIPMENT, imageOf } = await import('../src/lib/equipment.mjs');
+  const src = fs.readFileSync(new URL('../modelos/aparatos.py', import.meta.url), 'utf8');
+  for (const k of Object.keys(EQUIPMENT)) { assert.ok(fs.existsSync(new URL(`../public/equipo/${imageOf(k)}-on.webp`, import.meta.url)), k); assert.ok(src.includes(`def ${imageOf(k)}()`), k); }
+});

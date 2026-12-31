@@ -7,7 +7,7 @@ export const EQUIPMENT = {
   'Battle Ropes': 'Cuerdas de batalla', Dowel: 'Palo', 'Foam Roller': 'Rodillo', 'Wrist Roller': 'Rodillo de muñeca', 'Jump Rope': 'Comba',
   'Climbing Rope': 'Cuerda de trepar', 'Ab Wheel': 'Rueda abdominal',
 };
-const IMAGES = { Machine: 'CommercialMachine', 'Cable Machine': 'HomeMultiGym', Wall: null, 'Ab Wheel': null };
+const IMAGES = { Machine: 'CommercialMachine', 'Cable Machine': 'HomeMultiGym' };
 export const imageOf = key => (key in IMAGES ? IMAGES[key] : key.replace(/[^A-Za-z]/g, ''));
 
 export const PRESETS = {

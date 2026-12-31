@@ -62,11 +62,12 @@ export default function Workout({ session, setSession, exercises, history, profi
     const next = on && work ? afterSet(items, i) : { to: i, rest: on };
     const rest = work ? item.rest : Math.min(60, item.rest);
     setSession(s => ({ ...s, items, restEndsAt: next.rest && rest ? Date.now() + rest * 1000 : null }));
-    if (!asks && next.to !== i) setIndex(next.to);
+    if (!asks && next.to !== i) { setIndex(next.to); notify(`Ahora una serie de: ${exercises[session.items[next.to].key]?.name}`); }
   };
   const firstDone = item?.sets.filter(s => s.done && s.type !== 'C') ?? [];
   const testing = item && !item.tested && firstDone.length > 0 && firstDone.length <= 3 && Number(firstDone.at(-1).kg) > 0 && item.answered !== firstDone.length;
-  useEffect(() => { if (testing) [...(top.current?.querySelectorAll('.set.on') ?? [])].at(-1)?.scrollIntoView({ block: 'center' }); }, [testing]);
+  // Solo lo justo para que se vea: si la pantalla se mueve, el siguiente toque cae en otro botón.
+  useEffect(() => { if (testing) [...(top.current?.querySelectorAll('.set.on') ?? [])].at(-1)?.scrollIntoView({ block: 'nearest' }); }, [testing]);
   const weights = ex && !session.rehab ? weightsFor(ex, profile.gear) : null;
   const answer = reply => {
     const was = Number(firstDone.at(-1).kg), r = reply === null ? { kg: was } : retest(was, reply);
@@ -75,7 +76,7 @@ export default function Workout({ session, setSession, exercises, history, profi
     const rest = item.sets.some(s => !s.done && s.type !== 'C');
     if (rest && reply !== null) notify(`${ex.name}: ${kg !== was ? `próxima serie, ${show(kg)} kg (antes ${show(was)})` : r.kg > was ? `sigue con ${show(kg)} kg y suma repeticiones: el siguiente peso es mucho salto` : `sigue con ${show(kg)} kg`}`);
     const to = afterSet(session.items, i).to;
-    if (to !== i) setIndex(to);
+    if (to !== i) { setIndex(to); if (!(rest && reply !== null)) notify(`Ahora una serie de: ${exercises[session.items[to].key]?.name}`); }
     patchItem({ answered: firstDone.length, tested: settled, ...(reply === null ? {} : { effort: { no: 'duro', 0: 'duro', 1: 'justo' }[reply] ?? 'facil', hint: settled ? 'Peso ajustado para hoy.' : 'Peso ajustado: en la próxima serie te vuelvo a preguntar.' }),
       sets: item.sets.map(s => (s.done || s.type === 'C' ? s : { ...s, kg: String(kg) })) });
   };
@@ -115,7 +116,7 @@ export default function Workout({ session, setSession, exercises, history, profi
           </div>
           <button className="bare how" onClick={() => onInfo(item.key)}><Thumb exercise={item.key} /><span><b><InfoIcon /> Cómo se hace</b><small>{item.target[0]}–{item.target[1]} {item.unit === 's' ? 'segundos' : 'repeticiones'}. {item.hint}</small></span></button>
           {session.circuit && to > from && <p className="hot">Vuelta {Math.min(firstDone.length + 1, item.sets.length)} de {item.sets.length}{i < to ? ` · Después: ${exercises[session.items[i + 1].key]?.name}` : ' · Al acabar, descanso'}</p>}
-          {!session.circuit && mates.length > 0 && <p className="hot">Superserie con {mates.join(' y ')}: haz una serie de cada, seguidas, y descansa al acabar las dos.</p>}
+          {!session.circuit && mates.length > 0 && <p className="hot">Van en pareja: haz una serie de este y otra de {mates.join(' y ')}, y luego descansa. La app te va cambiando sola.</p>}
           {item.note && <p>{item.note}</p>}
           <div className={bare ? 'sets bare-sets' : 'sets'}>
             <div className="set head"><span>Serie</span><span>Antes</span><span>{ex.pair ? 'kg cada una' : 'kg'}</span><span>{item.unit === 's' ? 'Seg.' : 'Reps'}</span><span>Hecha</span></div>
@@ -154,7 +155,7 @@ export default function Workout({ session, setSession, exercises, history, profi
         {!complete && nextButton}
       </main>
       {complete && !testing && <section className="ask">{nextButton}</section>}
-      {testing && <section className="ask" role="group" aria-label="Serie de prueba"><div className="title"><b>¿Cuántas más podrías haber hecho?</b><button className="link" onClick={() => answer(null)}>Ahora no</button></div>
+      {testing && <section className="ask" role="group" aria-label="Serie de prueba"><div className="title"><b>¿Cuántas repeticiones más podrías haber hecho?<small>Es para ajustar el peso de la siguiente serie.</small></b><button className="link" onClick={() => answer(null)}>Ahora no</button></div>
         <div className="six">{LEFT.map(([v, t]) => <button key={v} onClick={() => answer(v)}>{t}</button>)}</div></section>}
       {session.restEndsAt && <Rest endsAt={session.restEndsAt} onChange={v => setSession(s => ({ ...s, restEndsAt: v }))} />}
 
@@ -176,9 +177,11 @@ export default function Workout({ session, setSession, exercises, history, profi
       )}
       {sheet === 'terminar' && (
         <Sheet title="Terminar" onClose={() => setSheet(null)}>
-          {done === 0 ? <p>No has marcado ninguna serie, así que no hay nada que guardar.</p> : <p>{done === 1 ? 'Se guarda 1 serie' : `Se guardan ${done} series`} de {total}.</p>}
-          {done > 0 && <button className="primary" onClick={() => onFinish(false)}>Guardar sesión</button>}
-          {done > 0 && session.changed && session.dayId && <button onClick={() => onFinish(true)}>Guardar y cambiar también la rutina</button>}
+          {done === 0 ? <p>No has marcado ninguna serie, así que no hay nada que guardar.</p> : <p>{done === 1 ? 'Has hecho 1 serie' : `Has hecho ${done} series`} de las {total} de hoy. {done < total ? 'Se guarda lo hecho.' : ''}</p>}
+          {done > 0 && session.changed && session.dayId && <><p>Has cambiado ejercicios. ¿Los quieres así también los próximos días?</p>
+            <button className="primary" onClick={() => onFinish(true)}>Guardar y cambiar mi rutina</button>
+            <button onClick={() => onFinish(false)}>Guardar solo lo de hoy</button></>}
+          {done > 0 && !(session.changed && session.dayId) && <button className="primary" onClick={() => onFinish(false)}>Guardar entreno</button>}
           <button className="danger" onClick={() => (done ? setSheet('descartar') : onDiscard())}>Descartar entreno</button>
           <button onClick={() => setSheet(null)}>Seguir entrenando</button>
         </Sheet>
@@ -189,9 +192,9 @@ export default function Workout({ session, setSession, exercises, history, profi
             {picker === 'cambiar' && similar.length > 0 && <>
               <h3>Parecidos</h3>
               {similar.slice(0, 5).map(k => <button key={k} className="wide" onClick={() => pick(k)}>{exercises[k].name}</button>)}
-              <h3>Todos</h3>
+              <h3>Más de {ex.group.toLowerCase()}</h3>
             </>}
-            <ExerciseList exercises={exercises} owned={profile.owned} favorites={favorites} onInfo={onInfo} onPick={pick} action="Elegir" />
+            <ExerciseList exercises={exercises} owned={profile.owned} favorites={favorites} onInfo={onInfo} onPick={pick} action="Elegir" zones={profile.zones} start={picker === 'cambiar' ? ex.group : ''} />
           </main>
         </Page>
       )}

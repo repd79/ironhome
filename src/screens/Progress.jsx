@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Activity, BatteryCharging, Scale, CalendarPlus, ChevronRight, Dumbbell, Trash2, Trophy } from 'lucide-react';
+import { Activity, BatteryCharging, Scale, CalendarPlus, ChevronRight, Dumbbell, Trash2, TrendingUp, Trophy } from 'lucide-react';
 import { Page, Sheet, date, useUI } from '../ui.jsx';
 import { weeklySets } from '../lib/session.mjs';
 import { curve, recovery } from '../lib/strength.mjs';
@@ -65,6 +65,7 @@ function Curve({ exercise, name, history, onClose }) {
             <polyline points={points.map((p, i) => `${x(i)},${y(p.rm)}`).join(' ')} fill="none" stroke="var(--accent)" strokeWidth="3" strokeLinejoin="round" />
             {points.map((p, i) => <circle key={i} cx={x(i)} cy={y(p.rm)} r="4" fill="var(--ink)" />)}
           </svg>
+          {points.length === 1 && <p>Es tu primer día con este ejercicio. Cuando lo repitas verás aquí la línea.</p>}
           <p>Última: <b>{num(points.at(-1).rm)} kg</b>. Mejor: <b>{num(hi)} kg</b>.</p>
           {[...points].reverse().map((p, i) => <div className="rule" key={i}><span>{date(p.at)}</span><b>{num(p.kg)} kg</b><small>{num(p.rm)} kg estimados</small></div>)}
         </>}
@@ -101,11 +102,19 @@ export default function Progress({ history, setHistory, exercises, profile, body
   const max = muscles[0]?.[1] ?? 1;
   const best = {};
   for (const s of history) for (const item of s.items) for (const set of item.sets) if (set.reps > 0 && set.kg > (best[item.key] ?? 0)) best[item.key] = set.kg;
+  // Primera y última vez de cada ejercicio con peso.
+  const compared = Object.keys(best).map(k => [k, curve(history, k)]).filter(([, c]) => c.length > 1).map(([k, c]) => [k, c[0].rm, c.at(-1).rm]).sort((a, b) => b[2] / b[1] - a[2] / a[1]);
+  const better = compared.filter(([, was, is]) => is > was).length;
   const current = history.find(s => s.id === open);
   return (
     <main>
       <h1>Progreso</h1>
       {!history.length && <p>Cuando guardes un entreno aparecerá aquí.</p>}
+      {history.length > 0 && <section className="card"><h2><TrendingUp /> ¿Voy a mejor?</h2>
+        {!compared.length ? <p>Aún no se puede saber: hacen falta dos días con el mismo ejercicio y con peso. Sigue tu rutina, apunta los kilos y saldrá solo.</p>
+          : <><p><b>{better === 0 ? 'De momento, igual que al principio.' : `Sí: has subido en ${better} de ${compared.length} ${compared.length === 1 ? 'ejercicio' : 'ejercicios'}.`}</b></p>
+            <Few items={compared} n={3} render={([k, was, is]) => <button className="item" key={k} onClick={() => setChart(k)}><span>{exercises[k]?.name ?? 'Ejercicio borrado'}<small>{is > was ? 'Más fuerza' : is === was ? 'Igual' : 'Algo menos: un día flojo es normal'}</small></span><b>{is > was ? '+' : ''}{num(Math.round((is / was - 1) * 100))} %</b></button>} /></>}
+      </section>}
       {history.length > 0 && <h3>Últimos entrenos</h3>}
       <Few items={history} n={3} render={s => (
         <button className="item" key={s.id} onClick={() => setOpen(s.id)}>

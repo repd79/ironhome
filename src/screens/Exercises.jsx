@@ -8,9 +8,9 @@ import { matches } from '../lib/search.mjs';
 import { SKIP, ZONES } from '../lib/generator.mjs';
 import { canDo, EQUIPMENT } from '../lib/equipment.mjs';
 
-export function ExerciseList({ exercises, owned, favorites, onPick, onInfo, action = 'Ver', children }) {
+export function ExerciseList({ exercises, owned, favorites, onPick, onInfo, action = 'Ver', start = '', zones = [], children }) {
   const [query, setQuery] = useState('');
-  const [group, setGroup] = useState('');
+  const [group, setGroup] = useState(start);
   const [onlyMine, setOnlyMine] = useState(true);
   const [onlyFav, setOnlyFav] = useState(false);
   const [limit, setLimit] = useState(30);
@@ -37,7 +37,7 @@ export function ExerciseList({ exercises, owned, favorites, onPick, onInfo, acti
         <div className="tile" key={e.key}>
           <button className="bare" onClick={() => onInfo(e.key)}>
             <Thumb exercise={e.key} />
-            <span><b>{e.name}</b><small>{e.muscles} · {e.material}</small></span>
+            <span><b>{e.name}</b><small>{e.muscles} · {e.material}</small>{zones.filter(z => SKIP[z]?.includes(e.key.split('~')[0])).map(z => <small className="hot" key={z}>Carga la zona que te molesta: {ZONES[z].toLowerCase()}</small>)}</span>
           </button>
           {onPick && <button onClick={() => onPick(e.key)}>{action}</button>}
         </div>

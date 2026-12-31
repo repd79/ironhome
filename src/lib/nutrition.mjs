@@ -67,6 +67,8 @@ export const RECIPES = [
 export const DIETS = [['todo', 'Como de todo'], ['pescado', 'Sin carne'], ['vegetariana', 'Vegetariana'], ['vegana', 'Vegana']];
 const DIET_TAGS = { todo: [], pescado: ['carne'], vegetariana: ['carne', 'pescado', 'marisco'], vegana: ['carne', 'pescado', 'marisco', 'huevo', 'lacteo', 'animal'] };
 export const AVOID = [['gluten', 'Gluten'], ['lacteo', 'Lácteos'], ['huevo', 'Huevo'], ['pescado', 'Pescado'], ['marisco', 'Marisco'], ['frutos', 'Frutos secos'], ['cacahuete', 'Cacahuete'], ['soja', 'Soja'], ['sesamo', 'Sésamo']];
+/** Quien marca frutos secos suele pensar también en el cacahuete, aunque sea una legumbre: se quitan los dos y puede devolverlo. */
+export const toggleAvoid = (avoid, v) => v === 'nada' ? [] : avoid.includes(v) ? avoid.filter(x => x !== v) : [...new Set([...avoid, v, ...(v === 'frutos' ? ['cacahuete'] : [])])];
 export const GOALS = [['perder', 'Perder peso'], ['ganar', 'Ganar músculo'], ['mantener', 'Mantenerme'], ['fondo', 'Resistencia (correr, bici)']];
 export const MEALS = [['desayuno', 'Desayuno', 0.25], ['comida', 'Comida', 0.35], ['tentempie', 'Tentempié', 0.12], ['cena', 'Cena', 0.28]];
 
@@ -177,6 +179,8 @@ export function packs(food, g) {
 
 /** Semana de 7 días: reparte recetas sin repetir de más y prefiere las que se acercan a la proteína. */
 export function weekPlan(prefs, target, shift = 0) {
+  // A quien come de todo, lo que sustituye a la carne o la leche le sale menos.
+  const swaps = ['todo', 'pescado'].includes(prefs.diet ?? 'todo') ? ['tofu', 'texturizada', 'protguis', ...(prefs.avoid?.includes('lacteo') ? [] : ['soja', 'yogsoja'])] : [];
   const density = target.protein / target.kcal, used = {}, week = {}, basket = new Set(STAPLES);
   return Array.from({ length: 7 }, (_, d) => Object.fromEntries(MEALS.map(([meal]) => {
     const list = options(meal, prefs);
@@ -186,7 +190,7 @@ export function weekPlan(prefs, target, shift = 0) {
       const c = counts(serve(r, meal, target).items);
       const over = (week.carne ?? 0) + c.carne > 3 || (week.huevos ?? 0) + c.huevos > 4;
       const wanted = (c.legumbre && (week.legumbre ?? 0) < 4) || (c.pescado && (week.pescado ?? 0) < 3);
-      return (over && (c.carne || c.huevos) ? 12 : 0) - (wanted ? 2.5 : 0) + (used[r.id] ?? 0) * 2 + Math.max(0, density - n.protein / n.kcal) * 40 + ((i + d + shift) % list.length) * 0.3 + Object.keys(r.items).filter(f => !basket.has(f)).length * 0.8;
+      return (swaps.some(f => f in r.items) ? 4 : 0) + (over && (c.carne || c.huevos) ? 12 : 0) - (wanted ? 2.5 : 0) + (used[r.id] ?? 0) * 2 + Math.max(0, density - n.protein / n.kcal) * 40 + ((i + d + shift) % list.length) * 0.3 + Object.keys(r.items).filter(f => !basket.has(f)).length * 0.8;
     };
     const best = list.map((r, i) => [score(r, i), r]).sort((a, b) => a[0] - b[0])[0][1];
     used[best.id] = (used[best.id] ?? 0) + 1;

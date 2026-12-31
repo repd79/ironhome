@@ -31,7 +31,7 @@ export default function Routine({ plan, setPlan, exercises, profile, favorites, 
   return (
     <main>
       <h1>Mi rutina</h1>
-      <div className="chips">
+      <div className="chips wrap">
         {plan.days.map(d => <button key={d.id} aria-pressed={d.id === day?.id} onClick={() => { setOpen(d.id); setEditing(null); }}>{d.name}</button>)}
         <button onClick={() => addDay(false)}><Plus />Día</button>
       </div>
@@ -85,7 +85,7 @@ export default function Routine({ plan, setPlan, exercises, profile, favorites, 
       {adding && day && (
         <Page title="Añadir ejercicio" onClose={() => setAdding(false)}>
           <main>
-            <ExerciseList exercises={exercises} owned={profile.owned} favorites={favorites} onInfo={onInfo} action="Añadir" onPick={key => {
+            <ExerciseList exercises={exercises} owned={profile.owned} favorites={favorites} onInfo={onInfo} action="Añadir" zones={profile.zones} onPick={key => {
               const p = prescription(key, patternOf(key), profile.goal, profile.level);
               setDay({ items: [...day.items, { key, sets: 3, ...p }] });
               setAdding(false);

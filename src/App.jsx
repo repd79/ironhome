@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, ChartColumn, Dumbbell, House, Settings as Cog, Utensils } from 'lucide-react';
+import { ChartColumn, ClipboardList, Dumbbell, House, Settings as Cog, Utensils } from 'lucide-react';
 import { App as Native } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Sheet, UI, backStack } from './ui.jsx';
@@ -25,7 +25,7 @@ import Timer from './screens/Timer.jsx';
 import { restAlert } from './lib/alert.js';
 import Settings from './screens/Settings.jsx';
 
-const TABS = [['hoy', 'Hoy', House], ['rutina', 'Rutina', CalendarDays], ['ejercicios', 'Ejercicios', Dumbbell], ['comida', 'Comida', Utensils], ['progreso', 'Progreso', ChartColumn]];
+const TABS = [['hoy', 'Hoy', House], ['rutina', 'Rutina', ClipboardList], ['ejercicios', 'Ejercicios', Dumbbell], ['comida', 'Comida', Utensils], ['progreso', 'Progreso', ChartColumn]];
 const DEFAULTS = { owned: PRESETS.cuerpo.items, level: 'principiante', goal: 'musculo' };
 
 export default function App() {
@@ -208,7 +208,7 @@ export default function App() {
           {tab === 'hoy' && <Today plan={plan} exercises={exercises} session={session} history={history} blocked={blocked} stop={Boolean(stop)} sore={sore} onPain={setPain} profile={user} level={user.level} onTimer={() => { setWod(null); setScreen('crono'); }} onCircuits={() => setScreen('circuitos')} owned={user.places?.length > 1 ? user.owned : null} places={{ list: user.places ?? [], at: user.place ?? 0 }} onPlace={place => setProfile(p => ({ ...p, place }))}
             onStart={start} onResume={() => setScreen('entreno')} onSaveSession={() => finish(false)} onDiscard={discard} onSetup={setup} onHealth={() => setScreen('salud')} />}
           {tab === 'rutina' && <Routine plan={plan} setPlan={setPlan} exercises={exercises} profile={user} favorites={favorites} onInfo={setInfo} onSetup={() => setScreen('rehacer')} onShuffle={shuffle} canOne={i => { const n = generate({ exercises: base, ...user }).days.length; return n === plan.days.length && i < n; }} />}
-          {tab === 'ejercicios' && <main><h1>Ejercicios</h1><ExerciseList exercises={exercises} owned={user.owned} favorites={favorites} onInfo={setInfo}><SectionList onOpen={setSection} /><h3>Todos</h3></ExerciseList></main>}
+          {tab === 'ejercicios' && <main><h1>Ejercicios</h1><ExerciseList zones={today.zones} exercises={exercises} owned={user.owned} favorites={favorites} onInfo={setInfo}><SectionList onOpen={setSection} /><h3>Todos</h3></ExerciseList></main>}
           {tab === 'comida' && <Food food={food} setFood={setFood} foods={foods} setFoods={setFoods} profile={profile} onWeight={weight => { logWeight(weight); setProfile(p => (p ? { ...p, weight } : p)); }} />}
           {tab === 'progreso' && <Progress history={history} setHistory={setHistory} exercises={exercises} profile={user} body={body} onWeigh={weigh} onSaveDay={saveDay} />}
           <nav className="tabs">{TABS.map(([id, name, Icon]) => <button key={id} aria-current={tab === id ? 'page' : undefined} aria-label={name} onClick={() => setTab(id)}><Icon /><span>{name}</span></button>)}</nav>

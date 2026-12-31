@@ -1,5 +1,4 @@
 import React, { useRef, useState } from 'react';
-import { BrickWall, Disc3 } from 'lucide-react';
 import { NumInput, Page, Sheet, useUI } from '../ui.jsx';
 import { EQUIPMENT, imageOf } from '../lib/equipment.mjs';
 import { GEAR, SIZES, parseWeights, weightsFor } from '../lib/plates.mjs';
@@ -10,7 +9,7 @@ export const EquipGrid = ({ owned, onChange }) => (
   <div className="equip">
     {Object.entries(EQUIPMENT).map(([k, name]) => (
       <button key={k} aria-pressed={owned.includes(k)} onClick={() => onChange(owned.includes(k) ? owned.filter(x => x !== k) : [...owned, k])}>
-        {imageOf(k) ? <img src={`./equipo/${imageOf(k)}-on.webp`} alt="" /> : <i className="noimg">{k === 'Wall' ? <BrickWall /> : <Disc3 />}</i>}
+        <img src={`./equipo/${imageOf(k)}-on.webp`} alt="" />
         <span>{name}</span>
       </button>
     ))}

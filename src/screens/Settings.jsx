@@ -52,7 +52,7 @@ export default function Settings({ onClose, onSetup, onGear, history, exercises,
   return (
     <Page title="Ajustes" onClose={onClose}>
       <main>
-        <Go icon={SlidersHorizontal} onClick={onSetup}>Mi material, objetivo y datos</Go>
+        <Go icon={SlidersHorizontal} onClick={onSetup}>Mis días, material y objetivo</Go>
         <Go icon={MapPin} onClick={onGear}>Lugares, discos y mancuernas</Go>
         <Go icon={BookOpen} onClick={() => setInfo(true)}>Recomendaciones y fuentes</Go>
         <Go icon={Bone} onClick={openLoads}>Carga en las articulaciones</Go>
