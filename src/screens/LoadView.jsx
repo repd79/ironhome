@@ -6,7 +6,7 @@ import { PATTERNS } from '../lib/generator.mjs';
 
 const NAMES = { lumbar: 'Zona lumbar', cadera: 'Cadera', rodilla: 'Rodilla', tobillo: 'Tobillo', hombro: 'Hombro', codo: 'Codo' };
 const FIVE = n => Math.round(n / 5) * 5;
-const colour = v => (v < 2 ? '#2fb5b5' : v < 4 ? '#8fd08a' : v < 6.5 ? '#ffb23e' : v < 9 ? '#ff6a20' : '#ff3a28');
+const colour = v => (v < 2 ? '#00b0cd' : v < 4 ? '#9ec94a' : v < 6.5 ? '#ffa500' : v < 9 ? '#ff5c00' : '#ff2010');
 const word = v => (v < 4 ? 'baja' : v < 6.5 ? 'media' : v < 9 ? 'alta' : 'muy alta');
 
 /** Visor con la vista Carga: peso, articulaciones encendidas y comparación con ejercicios parecidos. */
@@ -60,7 +60,7 @@ export default function LoadView({ exercise: ex, exercises, mass, kg: start, cla
               {rows.map(r => <div className="meter wide-name" key={r.key}><span>{r.key === ex.key ? <b>{r.name}</b> : r.name}<small>{r.kg ? `${r.kg} kg` : 'sin peso'}</small></span><i style={{ width: `${r.turn / (rows.at(-1).turn || 1) * 100}%`, background: colour(r.top) }} /><b>{Math.round(r.turn)}</b></div>)}
               {waiting ? <p className="muted">Calculando…</p> : <p className="muted">Con los mismos kilos en todos, aunque en la práctica no se usen. Solo salen los que podemos calcular.</p>}
             </>}
-            {more && <p className="muted">Calculado para {body} kg de peso corporal{mass ? '' : ' (pon el tuyo en Ajustes)'} y movimiento lento. Rojo es más carga, no peligro: no dice si una articulación está mal. En brazos y piernas la escala de color es distinta.</p>}
+            {more && <p className="muted">Calculado para {body} kg de peso corporal{mass ? '' : ' (pon el tuyo en Ajustes)'} y movimiento lento. Cuanto más fuerte se ve el color, más cerca está esa articulación de su momento de más carga. Rojo es más carga, no peligro: no dice si una articulación está mal. En brazos y piernas la escala de color es distinta.</p>}
           </>}
         </section>
       )}

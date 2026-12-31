@@ -68,7 +68,7 @@ small { display: block; color: var(--muted); }
 .noimg { width: 100%; aspect-ratio: 1; }
 .loads .dial { display: grid; gap: 4px; } .dial span { display: flex; justify-content: space-between; } .dial input { width: 100%; height: 44px; accent-color: var(--accent); }
 .loads p { margin: 0; } .joints { display: flex; flex-wrap: wrap; gap: 6px; } .joints button { min-height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 8px; font-size: 14px; } .joints i { width: 14px; height: 14px; border-radius: 7px; }
-.scale { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); white-space: nowrap; } .scale i { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #1a96aa, #5acdc3 20%, #ffb23e 40%, #ff6020 65%, #ff1c12); }
+.scale { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); white-space: nowrap; } .scale i { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #00b0cd, #3cd78c 20%, #ffba00 40%, #ff5c00 65%, #ff100a); }
 .meter.wide-name { grid-template-columns: 150px 1fr 40px; }
 .rule { display: grid; grid-template-columns: 1fr auto 110px; gap: 10px; align-items: baseline; } .rule small { text-align: right; }
 summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; font-weight: 650; } summary::before { content: '+ '; white-space: pre; color: var(--accent); }
@@ -89,7 +89,7 @@ summary { min-height: 48px; display: flex; align-items: center; cursor: pointer;
 button svg, h2 svg, b > svg { width: 20px; height: 20px; flex: none; } h2 svg, b > svg { color: var(--accent); vertical-align: -4px; margin-right: 4px; } .icon svg { width: 24px; height: 24px; }
 button:has(> svg) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; } .set button:has(> svg), .icon:has(> svg) { display: grid; place-items: center; }
 .tabs button:has(> svg) { display: grid; justify-items: center; align-content: center; gap: 3px; font-size: 12px; min-height: 64px; border-radius: 0; } .tabs svg { width: 24px; height: 24px; }
-.logo { display: flex; align-items: center; } .logo img { width: 36px; height: 36px; margin-right: 8px; border-radius: 50%; }
+.logo { display: flex; align-items: center; } .logo img { width: 36px; height: 36px; margin-right: 8px; }
 button.go { display: flex; justify-content: flex-start; gap: 12px; text-align: left; min-height: 60px; padding: 8px 14px 8px 10px; font-weight: 650; } .go span { flex: 1; min-width: 0; } .go small { font-weight: 400; } .end { color: var(--muted); }
 .go i, .badge { flex: none; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: #2b170c; color: var(--accent); } .go i svg, .badge svg { width: 22px; height: 22px; } .go.danger i { background: #2d1413; color: var(--bad); }
 .plan { list-style: none; padding: 0; margin: 0; } .plan li { display: flex; align-items: center; gap: 12px; } .plan .thumb { width: 52px; height: 52px; border-radius: 12px; }

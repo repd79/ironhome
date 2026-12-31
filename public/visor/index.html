@@ -164,7 +164,9 @@ precision mediump float; void main(){}`,
   f*=mix(.12,1.,vA.z); f5*=vA.z*vA.z; float so=mix(.55,1.,som(vP,n,.012)); vec3 r=reflect(-v,n), e=estudio(r,.10); float lz=.55+.6*clamp(dot(n,uL[0])*.5+.5,0.,1.);
   vec3 cu=${v3(TEMA.cristal)}*(.55+.75*pow(nv,.7))*lz*so, bo=${v3(TEMA.borde)}*(f*.62+f5*.5)*(.45+.75*lz);
   if(uSolo>.5){ float k=pow(1.-nv,3.5)*d; o=vec4(pow(bo*.6,vec3(1./2.2))*k,k*.25); return; }
-  vec3 c=(cu*d+bo*mix(.55,1.,d)+e*(.035+.55*f5)*mix(.30,1.,d)*vA.z*(.5+.5*so)); float a=mix(.10+.62*f,.74+.24*f,d); c=pow(c/(1.+.25*c),vec3(1./2.2)); o=vec4(c*mix(max(f,.22),1.,d),a); }`,
+  // con los huesos a la vista el cuerpo sigue teniendo volumen, y la cabeza va casi cerrada: se ve una persona, no una calavera
+  float b=(1.-d)*hueso(), ca=smoothstep(13.7,14.5,vR.z+.12*vR.y), q=max(d,b);
+  vec3 c=(cu*q+bo*mix(.55,1.,q)+e*(.035+.55*f5)*mix(.30,1.,q)*vA.z*(.5+.5*so)); float a=mix(mix(.10+.62*f,.74+.24*f,d),mix(.46+.40*f,.95,ca),b); c=pow(c/(1.+.25*c),vec3(1./2.2)); o=vec4(c*mix(mix(max(f,.22),1.,d),mix(.55+.45*f,1.,ca),b),a); }`,
  // hueso: marfil mate, dientes mas claros
  hueso:LUZ+`void main(){ if(hueso()<=az(gl_FragCoord.xy)*.998+.001) discard; vec3 n=normalize(vN),v=normalize(vO); if(!gl_FrontFacing) n=-n; float g=texture(uRu,vR*1.7).r*.6+texture(uRu,vR*.5).r*.4-.5; vec3 a=mix(vec3(.60,.50,.365)*(1.+.30*g),vec3(.78,.74,.64),vD.x); float ao=vA.z*vA.z; a*=mix(vec3(.62,.50,.42),vec3(1),vA.z); vec3 c=luz(a,n,v,mix(.52,.28,vD.x),.04,som(vP,n,.012),ao); c+=vec3(.30,.48,.55)*pow(1.-max(dot(n,v),0.),3.)*.18*ao; o=vec4(sal(c),1); }`,
  // musculo: fibras que siguen su direccion real, tendon claro y brillo humedo
@@ -305,7 +307,7 @@ function pinta(){ const d=E[ej],[s,e]=lee(EJ[ej].r,est.t),D=est.dentro,Hu=est.hu
     // los que trabajan y quedan detras de otros se adivinan a traves
     if(D===1&&est.vidrio>0){ u=usa('musculo'); gl.uniform1f(u.uSolo,1); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.GREATER); gl.depthMask(false); dib(u,M.musculos,2); gl.depthMask(true); gl.depthFunc(gl.LEQUAL) } }
   const nv=D===0?pielN:undefined; if(D<1){ gl.cullFace(gl.FRONT); u=usa('cristal'); gl.uniform1f(u.uSolo,1); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); dib(u,M.piel,4,nv); gl.depthMask(true); gl.cullFace(gl.BACK) }
-  if(D<1) capa('cristal',M.piel,4,nv,.10); else { u=usa('cristal'); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); for(let i=est.vista===3?3:1;i--;) dib(u,M.piel,4); gl.depthMask(true) } }
+  if(D<1) capa('cristal',M.piel,4,nv,.10); else if(Hu>0) capa('cristal',M.piel,4); else { u=usa('cristal'); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); dib(u,M.piel,4); gl.depthMask(true) } }
 let sombra,ruido,foto; const SOMBRA=2048;
 // la imagen de la zapatilla lleva mezclas (R malla, G suela, B lengueta y talon; el resto, el tono oscuro), no colores: aqui se ponen
 function zapa(){ const R=TEMA.ropa,Z=TEMA.zapa; return[...(R.zapatillas||Z.malla),...(R.suela||Z.suela),...(R.detalle||Z.detalle),...Z.oscuro] }
@@ -380,10 +382,12 @@ lienzo.addEventListener('webglcontextlost',e=>{ e.preventDefault(); window.__qui
   const posturas=async k=>{ const d=await trae(k),f=[]; for(let i=0;i<=20;i++){ posa(d,i/20); const j={}; for(const n of ARTIC) if(n in hue) j[n]=Pg[hue[n]].map(v=>+v.toFixed(3)); f.push({j,p:piezas(d,i/20).filter(x=>x[4]).map(x=>[x[4],...[12,13,14].map(q=>+x[1][q].toFixed(3))])}) } sucio=true; return f };
   // vista Carga: cada articulacion se enciende segun lo que soporta en ese punto de la repeticion
   if(Q.has('emb')&&!Q.has('foto')){ io.cargas.hidden=false; const c2=document.createElement('canvas'),x=c2.getContext('2d'); c2.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none'; lienzo.after(c2);
-    const COL=[[0,[26,150,170]],[2,[90,205,195]],[4,[255,178,62]],[6.5,[255,96,32]],[10,[255,28,18]]], tono=v=>{ let i=1; while(i<COL.length-1&&v>COL[i][0]) i++; const [a,p]=COL[i-1],[b,q]=COL[i],t=Math.min(Math.max((v-a)/(b-a),0),1); return p.map((y,j)=>Math.round(y+(q[j]-y)*t)).join() };
+    const COL=[[0,[0,176,205]],[2,[60,215,140]],[4,[255,186,0]],[6.5,[255,92,0]],[10,[255,16,10]]], tono=v=>{ let i=1; while(i<COL.length-1&&v>COL[i][0]) i++; const [a,p]=COL[i-1],[b,q]=COL[i],t=Math.min(Math.max((v-a)/(b-a),0),1); return p.map((y,j)=>Math.round(y+(q[j]-y)*t)).join() };
     const DONDE={tobillo:'foot',rodilla:'lowerleg01',cadera:'upperleg01',codo:'lowerarm01',hombro:'upperarm01'};
     luces=()=>{ const r=devicePixelRatio||1; if(c2.width!==Math.round(W*r)||c2.height!==Math.round(H*r)){ c2.width=Math.round(W*r); c2.height=Math.round(H*r) } x.setTransform(r,0,0,r,0,0); x.clearRect(0,0,W,H); if(est.vista!==3||!cargas||cargas.k!==ej) return; const m=matriz().m,[s]=lee(EJ[ej].r,est.t),f=Math.min(Math.max(s,0),1)*20,i=Math.min(f|0,19);
-      for(const [k,j] of Object.entries(cargas.j)){ const v=j.level[i]+(j.level[i+1]-j.level[i])*(f-i); for(const n of k==='lumbar'?['spine04']:['L','R'].filter(l=>!j.side||j.side===l).map(l=>DONDE[k]+'.'+l)){ const p=Pg[hue[n]],q=[0,1,3].map(a=>m[a]*p[0]+m[4+a]*p[1]+m[8+a]*p[2]+m[12+a]),X=(q[0]/q[2]*.5+.5)*W,Y=(.5-q[1]/q[2]*.5)*H,R=H/(TAN*2*q[2])*(k==='codo'||k==='tobillo'?.95:1.25)*(.8+v*.05),g=x.createRadialGradient(X,Y,0,X,Y,R),c=tono(v); g.addColorStop(0,`rgba(${c},.95)`); g.addColorStop(.35,`rgba(${c},.62)`); g.addColorStop(1,`rgba(${c},0)`); x.fillStyle=g; x.beginPath(); x.arc(X,Y,R,0,7); x.fill() } } };
+      const tope=Math.max(...Object.values(cargas.j).map(j=>Math.max(...j.level)));
+      // el color dice cuanta carga hay; el tamano y la intensidad, lo cerca que esta de su propio maximo: de casi transparente a muy fuerte
+      for(const [k,j] of Object.entries(cargas.j)){ const v=j.level[i]+(j.level[i+1]-j.level[i])*(f-i), mx=Math.max(...j.level),mn=Math.min(...j.level),cambia=mx-mn>.5,e=cambia?(v-mn)/(mx-mn):.4,u=e*e*(3-2*e),fuerte=(.04+.96*u)*(.45+.55*mx/tope); for(const n of k==='lumbar'?['spine04']:['L','R'].filter(l=>!j.side||j.side===l).map(l=>DONDE[k]+'.'+l)){ const p=Pg[hue[n]],q=[0,1,3].map(a=>m[a]*p[0]+m[4+a]*p[1]+m[8+a]*p[2]+m[12+a]),X=(q[0]/q[2]*.5+.5)*W,Y=(.5-q[1]/q[2]*.5)*H,R=H/(TAN*2*q[2])*(k==='codo'||k==='tobillo'?.95:1.25)*(.75+.45*u+v*.035),g=x.createRadialGradient(X,Y,0,X,Y,R),c=tono(v); g.addColorStop(0,`rgba(${c},${fuerte})`); g.addColorStop(.4,`rgba(${c},${fuerte*.88})`); g.addColorStop(.7,`rgba(${c},${fuerte*.32})`); g.addColorStop(1,`rgba(${c},0)`); x.fillStyle=g; x.beginPath(); x.arc(X,Y,R,0,7); x.fill(); } } };
     aviso_=v=>aviso({tipo:'vista',v}) }
   let cola=Promise.resolve();
   addEventListener('message',e=>{ if(e.origin!==location.origin||!e.data||!e.data.app) return; const m=e.data; cola=cola.then(async()=>{

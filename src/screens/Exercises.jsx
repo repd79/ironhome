@@ -53,7 +53,7 @@ export function ExerciseDetail({ exercise: e, exercises, mass, zones = [], favor
     <Page title={e.name} onClose={onClose} actions={<button className="icon" aria-pressed={favorite} aria-label="Favorito" onClick={onFavorite}><Heart fill={favorite ? 'currentColor' : 'none'} /></button>}>
       <main>
         <LoadView key={e.key} exercise={e} exercises={exercises} mass={mass} />
-        {zones.filter(z => SKIP[z]?.includes(e.key.split('~')[0])).map(z => <p className="warn" key={z}>Carga bastante esta zona que te molesta: {ZONES[z].toLowerCase()}. Mejor elige otro.</p>)}
+        {zones.filter(z => SKIP[z]?.includes(e.key.split('~')[0])).map(z => <p className="warn" key={z}>Este ejercicio usa la zona que te molesta: {ZONES[z].toLowerCase()}. Mejor elige otro.</p>)}
         <p className="muted">{e.equipment.map(q => EQUIPMENT[q] ?? 'Peso corporal').join(' · ')}</p>
         <div className="muscles"><p><small className="dot">Principales</small><b>{e.muscles}</b></p>{e.assistants && <p><small className="dot second">Secundarios</small><b>{e.assistants}</b></p>}</div>
         {(steps => steps && !(e.custom && e.text !== exercises[e.key.split('~')[0]]?.text) && <><h3>Paso a paso</h3><ol>{steps.map(s => <li key={s}>{s}</li>)}</ol></>)(stepsOf(e.key))}
