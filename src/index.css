@@ -84,3 +84,16 @@ summary { min-height: 48px; display: flex; align-items: center; cursor: pointer;
 .bare-sets .set { grid-template-columns: 44px 52px 1fr 52px; } .bare-sets .set > :nth-child(3) { display: none; }
 .meter.hours { grid-template-columns: 110px 1fr 44px; }
 [tabindex='-1']:focus { outline: none; }
+
+/* Iconos */
+button svg, h2 svg, b > svg { width: 20px; height: 20px; flex: none; } h2 svg, b > svg { color: var(--accent); vertical-align: -4px; margin-right: 4px; } .icon svg { width: 24px; height: 24px; }
+button:has(> svg) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; } .set button:has(> svg), .icon:has(> svg) { display: grid; place-items: center; }
+.tabs button:has(> svg) { display: grid; justify-items: center; align-content: center; gap: 3px; font-size: 12px; min-height: 64px; border-radius: 0; } .tabs svg { width: 24px; height: 24px; }
+.logo { display: flex; align-items: center; } .logo img { width: 36px; height: 36px; margin-right: 8px; border-radius: 50%; }
+button.go { display: flex; justify-content: flex-start; gap: 12px; text-align: left; min-height: 60px; padding: 8px 14px 8px 10px; font-weight: 650; } .go span { flex: 1; min-width: 0; } .go small { font-weight: 400; } .end { color: var(--muted); }
+.go i, .badge { flex: none; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: #2b170c; color: var(--accent); } .go i svg, .badge svg { width: 22px; height: 22px; } .go.danger i { background: #2d1413; color: var(--bad); }
+.plan { list-style: none; padding: 0; margin: 0; } .plan li { display: flex; align-items: center; gap: 12px; } .plan .thumb { width: 52px; height: 52px; border-radius: 12px; }
+.tiles button { display: flex; align-items: center; gap: 8px; padding: 6px; font-size: 14px; } .tiles .thumb { width: 48px; height: 48px; border-radius: 10px; } .tiles span:last-child { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+.card > p { margin: 0; } .views .chips button { flex: 1; padding: 0 8px; font-size: 15px; gap: 6px; }
+.plan .thumb img, .tiles .thumb img, .how .thumb img { transform: scale(1.35); filter: brightness(1.45); }
+.file { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin: 6px 0; border: 1px dashed var(--line); border-radius: 14px; cursor: pointer; } .file svg { width: 20px; } .file input { position: absolute; inset: 0; opacity: 0; } .file:focus-within { outline: 3px solid #9fe3f0; outline-offset: 2px; }

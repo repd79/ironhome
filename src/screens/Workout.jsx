@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Check, Flag, Info as InfoIcon, Minus, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { Page, Sheet, useUI } from '../ui.jsx';
 import LoadView from './LoadView.jsx';
 import { Thumb } from '../viewer.jsx';
@@ -104,15 +105,15 @@ export default function Workout({ session, setSession, exercises, history, profi
   };
 
   return (
-    <Page title={ex?.name ?? session.name} onClose={() => setSheet('salir')} actions={<button onClick={() => setSheet('terminar')}>Terminar</button>}>
+    <Page title={ex?.name ?? session.name} onClose={() => setSheet('salir')} actions={<button onClick={() => setSheet('terminar')}><Flag />Terminar</button>}>
       <main className="workout" ref={top}>
         <p className="muted">{session.name} · {done} de {total} series</p>
         {!item && <p>Añade el primer ejercicio.</p>}
         {item && ex && <>
           <div className="chips" aria-label="Ejercicios">
-            {session.items.map((x, n) => <button key={n} aria-pressed={n === i} onClick={() => setIndex(n)}>{n + 1}{x.sets.every(s => s.done) ? ' ✓' : ''}</button>)}
+            {session.items.map((x, n) => <button key={n} aria-pressed={n === i} onClick={() => setIndex(n)}>{n + 1}{x.sets.every(s => s.done) && <Check aria-label="hecho" />}</button>)}
           </div>
-          <button className="bare how" onClick={() => onInfo(item.key)}><Thumb exercise={item.key} /><span><b>Cómo se hace</b><small>{item.target[0]}–{item.target[1]} {item.unit === 's' ? 'segundos' : 'repeticiones'}. {item.hint}</small></span></button>
+          <button className="bare how" onClick={() => onInfo(item.key)}><Thumb exercise={item.key} /><span><b><InfoIcon /> Cómo se hace</b><small>{item.target[0]}–{item.target[1]} {item.unit === 's' ? 'segundos' : 'repeticiones'}. {item.hint}</small></span></button>
           {session.circuit && to > from && <p className="hot">Vuelta {Math.min(firstDone.length + 1, item.sets.length)} de {item.sets.length}{i < to ? ` · Después: ${exercises[session.items[i + 1].key]?.name}` : ' · Al acabar, descanso'}</p>}
           {!session.circuit && mates.length > 0 && <p className="hot">Superserie con {mates.join(' y ')}. Descansas al acabar la vuelta.</p>}
           {item.note && <p>{item.note}</p>}
@@ -124,18 +125,18 @@ export default function Workout({ session, setSession, exercises, history, profi
                 <small>{(p => (p && s.type !== 'C' ? `${p.kg ? `${String(p.kg).replace('.', ',')}×` : ''}${p.reps}` : '–'))(item.prev?.[item.sets.slice(0, k).filter(x => x.type !== 'C').length])}</small>
                 <input aria-label={`Peso serie ${k + 1}`} inputMode="decimal" value={s.kg} onFocus={e => e.target.select()} onChange={e => setKg(k, e.target.value)} />
                 <input aria-label={`Repeticiones serie ${k + 1}`} inputMode="numeric" value={s.reps} onFocus={e => e.target.select()} onChange={e => patchSet(k, { reps: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
-                <button aria-pressed={s.done} aria-label={`Serie ${k + 1} hecha`} onClick={() => toggle(k)}>{s.done ? '✓' : ''}</button>
+                <button aria-pressed={s.done} aria-label={`Serie ${k + 1} hecha`} onClick={() => toggle(k)}>{s.done && <Check />}</button>
               </div>
             ))}
           </div>
-          {weights && <div className="row mount"><button aria-label="Bajar al peso anterior" onClick={() => shift(-1)}>−</button>
+          {weights && <div className="row mount"><button aria-label="Bajar al peso anterior" onClick={() => shift(-1)}><Minus /></button>
             <span>{mount ? (mount.length ? `Por lado: ${mount.map(n => String(n).replace('.', ',')).join(' + ')}` : 'Sin discos') : weights.has(current) ? 'Mancuerna tuya' : 'Ese peso no lo puedes montar'}</span>
-            <button aria-label="Subir al peso siguiente" onClick={() => shift(1)}>+</button></div>}
+            <button aria-label="Subir al peso siguiente" onClick={() => shift(1)}><Plus /></button></div>}
           {!session.rehab && profile.level !== 'principiante' && <p className="muted">Toca el número de la serie para marcarla como C (calentamiento), F (hasta no poder más) o B (bajando el peso).</p>}
           <div className="row">
-            {warm.length > 0 && <button onClick={() => patchItem({ sets: [...warm, ...item.sets] })}>+ Calentamiento</button>}
-            <button onClick={() => patchItem({ sets: [...item.sets, { ...item.sets.at(-1), done: false }] })}>+ Serie</button>
-            <button disabled={item.sets.length < 2} onClick={() => { undoSession('Serie quitada'); patchItem({ sets: item.sets.slice(0, -1) }); }}>− Serie</button>
+            {warm.length > 0 && <button onClick={() => patchItem({ sets: [...warm, ...item.sets] })}><Plus />Calentamiento</button>}
+            <button onClick={() => patchItem({ sets: [...item.sets, { ...item.sets.at(-1), done: false }] })}><Plus />Serie</button>
+            <button disabled={item.sets.length < 2} onClick={() => { undoSession('Serie quitada'); patchItem({ sets: item.sets.slice(0, -1) }); }}><Minus />Serie</button>
           </div>
           <LoadView brief exercise={ex} exercises={exercises} mass={profile.weight} kg={item.sets.find(x => !x.done)?.kg ?? item.sets[0].kg} className="viewer small" />
           <h3>{session.rehab ? '¿Te ha dolido?' : '¿Cómo ha ido?'}</h3>
@@ -145,11 +146,11 @@ export default function Workout({ session, setSession, exercises, history, profi
           {item.effort === 'fuerte' && <p className="warn" role="alert">Para este ejercicio. Si el dolor sigue mañana, vuelve a la fase anterior y coméntaselo a tu fisio o médico.</p>}
           <label className="field">Nota para este ejercicio<input value={notes[item.key] ?? ''} maxLength={200} placeholder="Agarre, asiento, sensaciones…" onChange={e => setNotes({ ...notes, [item.key]: e.target.value })} /></label>
           <div className="row">
-            <button onClick={() => setPicker('cambiar')}>Cambiar ejercicio</button>
-            <button onClick={() => { undoSession(`Quitado: ${ex.name}`); setSession(s => ({ ...s, changed: true, items: removeAt(s.items, i) })); }}>Quitar</button>
+            <button onClick={() => setPicker('cambiar')}><RefreshCw />Cambiar ejercicio</button>
+            <button onClick={() => { undoSession(`Quitado: ${ex.name}`); setSession(s => ({ ...s, changed: true, items: removeAt(s.items, i) })); }}><X />Quitar</button>
           </div>
         </>}
-        <button className="wide" onClick={() => setPicker('anadir')}>+ Añadir ejercicio</button>
+        <button className="wide" onClick={() => setPicker('anadir')}><Plus />Añadir ejercicio</button>
         {!complete && nextButton}
       </main>
       {complete && !testing && <section className="ask">{nextButton}</section>}

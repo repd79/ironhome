@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ChevronRight, X } from 'lucide-react';
 
 // Pila para el botón atrás de Android y la tecla Escape: manda lo último abierto.
 export const backStack = [];
@@ -48,7 +49,7 @@ export function Page({ title, onClose, actions, children }) {
   return (
     <div ref={box} className="page" role="dialog" aria-modal="true" aria-label={title}>
       <header className="bar">
-        <button className="icon" onClick={onClose} aria-label="Cerrar">✕</button>
+        <button className="icon" onClick={onClose} aria-label="Cerrar"><X /></button>
         <h1 tabIndex={-1}>{title}</h1>
         <div className="row">{actions}</div>
       </header>
@@ -56,6 +57,11 @@ export function Page({ title, onClose, actions, children }) {
     </div>
   );
 }
+
+/** Fila que lleva a otro sitio: icono, texto y flecha. */
+export const Go = ({ icon: Icon, note, danger, children, ...rest }) => (
+  <button className={`wide go${danger ? ' danger' : ''}`} {...rest}><i><Icon /></i><span>{children}{note && <small>{note}</small>}</span><ChevronRight className="end" /></button>
+);
 
 export const Chips = ({ options, value, onChange, label, wrap }) => (
   <div className={wrap ? 'chips wrap' : 'chips'} role="group" aria-label={label}>

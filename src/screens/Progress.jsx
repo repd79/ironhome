@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Activity, BatteryCharging, CalendarPlus, ChevronRight, Dumbbell, Trash2, Trophy } from 'lucide-react';
 import { Page, Sheet, date, useUI } from '../ui.jsx';
 import { weeklySets } from '../lib/session.mjs';
 import { curve, recovery } from '../lib/strength.mjs';
@@ -32,8 +33,8 @@ function Detail({ session, exercises, onChange, onDelete, onSaveDay, onClose }) 
             ))}
           </section>
         ))}
-        <button className="wide" onClick={() => { onSaveDay(session); onClose(); }}>Guardar como día de mi rutina</button>
-        <button className="wide danger" onClick={() => { onDelete(); onClose(); }}>Borrar entreno</button>
+        <button className="wide" onClick={() => { onSaveDay(session); onClose(); }}><CalendarPlus />Guardar como día de mi rutina</button>
+        <button className="wide danger" onClick={() => { onDelete(); onClose(); }}><Trash2 />Borrar entreno</button>
       </main>
       {asking && <Sheet title="¿Guardar los cambios?" onClose={() => setAsking(false)}>
         <button className="primary" onClick={save}>Guardar</button>
@@ -91,21 +92,21 @@ export default function Progress({ history, setHistory, exercises, profile, onSa
       {history.length > 0 && <h3>Últimos entrenos</h3>}
       <Few items={history} n={3} render={s => (
         <button className="item" key={s.id} onClick={() => setOpen(s.id)}>
-          <span><b>{s.name}</b><small>{date(s.finishedAt)} · {(n => `${n} ${n === 1 ? 'serie' : 'series'}`)(s.items.reduce((n, i) => n + i.sets.length, 0))}</small></span>
+          <i className="badge"><Dumbbell /></i><span><b>{s.name}</b><small>{date(s.finishedAt)} · {(n => `${n} ${n === 1 ? 'serie' : 'series'}`)(s.items.reduce((n, i) => n + i.sets.length, 0))}</small></span><ChevronRight />
         </button>
       )} />
       {muscles.length > 0 && <section className="card">
-        <h2>Series por músculo, 7 días</h2>
+        <h2><Activity /> Series por músculo, 7 días</h2>
         <p className="muted">Para tu objetivo y nivel, entre {low} y {high} {profile.goal === 'fuerza' ? 'por levantamiento principal' : 'por músculo grande'}.</p>
         <Few items={muscles} render={([m, n]) => <div className="meter" key={m}><span>{m}</span><i style={{ width: `${(n / max) * 100}%` }} /><b>{String(n).replace('.', ',')}</b></div>} />
       </section>}
       {tired.length > 0 && <section className="card">
-        <h2>Recuperación</h2>
+        <h2><BatteryCharging /> Recuperación</h2>
         <Few items={tired} render={([m, v, h]) => <div className="meter hours" key={m}><span>{m}</span><i style={{ width: `${Math.max(v, 6)}%`, background: v < 50 ? '#ff6a20' : v < 80 ? '#ffb23e' : '#4ec98a' }} /><b>{h} h</b></div>} />
         <p className="muted">Horas que les faltan, estimadas según las series que hiciste. El resto está recuperado.</p>
       </section>}
       {Object.keys(best).length > 0 && <section className="card">
-        <h2>Tu máximo peso</h2>
+        <h2><Trophy /> Tu máximo peso</h2>
         <Few items={Object.entries(best)} render={([k, kg]) => <button className="item" key={k} onClick={() => setChart(k)}><span>{exercises[k]?.name ?? 'Ejercicio borrado'}<small>Ver evolución</small></span><b>{num(kg)} kg</b></button>} />
       </section>}
       {chart && <Curve exercise={chart} name={exercises[chart]?.name ?? 'Ejercicio borrado'} history={history} onClose={() => setChart(null)} />}

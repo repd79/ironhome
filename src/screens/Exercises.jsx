@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Copy, Heart, Plus, Trash2 } from 'lucide-react';
 import { Chips, Page, Sheet } from '../ui.jsx';
 import { Thumb } from '../viewer.jsx';
 import LoadView from './LoadView.jsx';
@@ -49,7 +50,7 @@ export function ExerciseList({ exercises, owned, favorites, onPick, onInfo, acti
 export function ExerciseDetail({ exercise: e, exercises, mass, zones = [], favorite, onFavorite, onAdd, onCopy, onDelete, addLabel, onClose }) {
   const [naming, setNaming] = useState(null);
   return (
-    <Page title={e.name} onClose={onClose} actions={<button className="icon" aria-pressed={favorite} aria-label="Favorito" onClick={onFavorite}>{favorite ? '♥' : '♡'}</button>}>
+    <Page title={e.name} onClose={onClose} actions={<button className="icon" aria-pressed={favorite} aria-label="Favorito" onClick={onFavorite}><Heart fill={favorite ? 'currentColor' : 'none'} /></button>}>
       <main>
         <LoadView key={e.key} exercise={e} exercises={exercises} mass={mass} />
         <h1>{e.name}</h1>
@@ -59,8 +60,8 @@ export function ExerciseDetail({ exercise: e, exercises, mass, zones = [], favor
         {(steps => steps && !(e.custom && e.text !== exercises[e.key.split('~')[0]]?.text) && <><h3>Paso a paso</h3><ol>{steps.map(s => <li key={s}>{s}</li>)}</ol></>)(stepsOf(e.key))}
         <p>{e.text}</p>
         {e.custom && <p className="muted">Ejercicio tuyo. La animación y la carga son las de: {exercises[e.key.split('~')[0]]?.name}.</p>}
-        {onCopy && <button className="wide" onClick={() => setNaming({ name: '', text: '' })}>Crear uno mío a partir de este</button>}
-        {e.custom && onDelete && <button className="wide danger" onClick={onDelete}>Borrar mi ejercicio</button>}
+        {onCopy && <button className="wide" onClick={() => setNaming({ name: '', text: '' })}><Copy />Crear uno mío a partir de este</button>}
+        {e.custom && onDelete && <button className="wide danger" onClick={onDelete}><Trash2 />Borrar mi ejercicio</button>}
         {naming && <Sheet title="Mi ejercicio" onClose={() => setNaming(null)}>
           <label className="field">Nombre<input autoFocus maxLength={60} value={naming.name} onChange={x => setNaming({ ...naming, name: x.target.value })} /></label>
           <label className="field">Cómo lo haces (opcional)<textarea maxLength={500} value={naming.text} onChange={x => setNaming({ ...naming, text: x.target.value })} /></label>
@@ -69,7 +70,7 @@ export function ExerciseDetail({ exercise: e, exercises, mass, zones = [], favor
           <button onClick={() => setNaming(null)}>Cancelar</button>
         </Sheet>}
       </main>
-      {onAdd && <footer className="foot"><button className="primary" onClick={onAdd}>+ {addLabel}</button></footer>}
+      {onAdd && <footer className="foot"><button className="primary" onClick={onAdd}><Plus />{addLabel}</button></footer>}
     </Page>
   );
 }

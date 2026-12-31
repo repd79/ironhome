@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ChevronLeft } from 'lucide-react';
 import { Chips, useBack } from '../ui.jsx';
 import { EquipGrid } from './Gear.jsx';
 import { PRESETS, canDo } from '../lib/equipment.mjs';
@@ -23,7 +24,7 @@ export default function Onboarding({ exercises, initial, hasPlan, onDone, onSkip
   return (
     <div className="page">
       <header className="bar">
-        <button className="icon" onClick={() => (step ? setStep(step - 1) : onSkip())} aria-label="Volver">‹</button>
+        <button className="icon" onClick={() => (step ? setStep(step - 1) : onSkip())} aria-label="Volver"><ChevronLeft /></button>
         <span className="muted">Paso {step + 1} de 3</span>
         <button className="link" onClick={onSkip}>Decidir luego</button>
       </header>

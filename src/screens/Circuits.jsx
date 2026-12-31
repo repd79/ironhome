@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Shuffle } from 'lucide-react';
 import { Chips, Page } from '../ui.jsx';
 import { Thumb } from '../viewer.jsx';
 import { ABOUT, KINDS, circuit } from '../lib/circuit.mjs';
@@ -17,7 +18,7 @@ export default function Circuits({ exercises, profile, busy, onInfo, onStart, on
         <Chips label="Minutos" value={minutes} onChange={setMinutes} options={[10, 15, 20, 30].map(n => [n, `${n} min`])} />
         {!day && <p className="warn">Con tu material y tus molestias no salen ejercicios suficientes.</p>}
         {day?.items.map(i => <button className="bare exercise" key={i.key} onClick={() => onInfo(i.key)}><Thumb exercise={i.key} /><span><b>{exercises[i.key].name}</b><small>{i.unit === 's' ? `${i.reps[0]} segundos` : i.reps[0] === i.reps[1] ? `${i.reps[0]} repeticiones` : `${i.reps[0]}–${i.reps[1]} repeticiones`}</small></span></button>)}
-        {day && <button className="wide" onClick={() => setVariant(variant + 1)}>Otra combinación</button>}
+        {day && <button className="wide" onClick={() => setVariant(variant + 1)}><Shuffle />Otra combinación</button>}
         {kind !== 'circuito' && <p className="muted">Como mucho 3 días intensos por semana y no seguidos.</p>}
         {kind === 'crossfit' && <p className="warn">Orina muy oscura, hinchazón o un dolor muscular desproporcionado son una urgencia: llama al 112.</p>}
       </main>

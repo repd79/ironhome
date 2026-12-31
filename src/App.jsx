@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarDays, ChartColumn, Dumbbell, House, Settings as Cog, Utensils } from 'lucide-react';
 import { App as Native } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Sheet, UI, backStack } from './ui.jsx';
@@ -24,7 +25,7 @@ import Timer from './screens/Timer.jsx';
 import { restAlert } from './lib/alert.js';
 import Settings from './screens/Settings.jsx';
 
-const TABS = [['hoy', 'Hoy'], ['rutina', 'Rutina'], ['ejercicios', 'Ejercicios'], ['comida', 'Comida'], ['progreso', 'Progreso']];
+const TABS = [['hoy', 'Hoy', House], ['rutina', 'Rutina', CalendarDays], ['ejercicios', 'Ejercicios', Dumbbell], ['comida', 'Comida', Utensils], ['progreso', 'Progreso', ChartColumn]];
 const DEFAULTS = { owned: PRESETS.cuerpo.items, level: 'principiante', goal: 'musculo' };
 
 export default function App() {
@@ -188,14 +189,14 @@ export default function App() {
         <Onboarding exercises={exercises} initial={profile && user} hasPlan={plan.days.length > 0 && screen !== 'rehacer'} onDone={completeSetup} onSkip={() => { setSkipped(true); setScreen(null); }} />
       ) : (
         <>
-          <header className="bar top"><b className="logo">IRON<i>HEIM</i></b><button className="icon" aria-label="Ajustes" onClick={() => setScreen('ajustes')}>⚙</button></header>
+          <header className="bar top"><b className="logo"><img src="./emblema.png" alt="" />IRON<i>HEIM</i></b><button className="icon" aria-label="Ajustes" onClick={() => setScreen('ajustes')}><Cog /></button></header>
           {tab === 'hoy' && <Today plan={plan} exercises={exercises} session={session} history={history} blocked={blocked} stop={Boolean(stop)} sore={sore} onPain={setPain} profile={user} level={user.level} onTimer={() => { setWod(null); setScreen('crono'); }} onCircuits={() => setScreen('circuitos')} owned={user.places?.length > 1 ? user.owned : null} places={{ list: user.places ?? [], at: user.place ?? 0 }} onPlace={place => setProfile(p => ({ ...p, place }))}
             onStart={start} onResume={() => setScreen('entreno')} onSaveSession={() => finish(false)} onDiscard={discard} onSetup={setup} />}
           {tab === 'rutina' && <Routine plan={plan} setPlan={setPlan} exercises={exercises} profile={user} favorites={favorites} onInfo={setInfo} onSetup={() => setScreen('rehacer')} onShuffle={shuffle} canOne={i => { const n = generate({ exercises: base, ...user }).days.length; return n === plan.days.length && i < n; }} />}
           {tab === 'ejercicios' && <main><h1>Ejercicios</h1><ExerciseList exercises={exercises} owned={user.owned} favorites={favorites} onInfo={setInfo}><SectionList onOpen={setSection} /><h3>Todos</h3></ExerciseList></main>}
           {tab === 'comida' && <Food food={food} setFood={setFood} profile={profile} onWeight={weight => setProfile(p => (p ? { ...p, weight } : p))} />}
           {tab === 'progreso' && <Progress history={history} setHistory={setHistory} exercises={exercises} profile={user} onSaveDay={saveDay} />}
-          <nav className="tabs">{TABS.map(([id, name]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{name}</button>)}</nav>
+          <nav className="tabs">{TABS.map(([id, name, Icon]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}><Icon />{name}</button>)}</nav>
           {screen === 'ajustes' && <Settings history={history} exercises={exercises} onClose={() => setScreen(null)} onSetup={setup} onGear={() => setScreen('lugares')} />}
           {screen === 'lugares' && <Gear profile={profile ?? DEFAULTS} setProfile={setProfile} onClose={() => setScreen('ajustes')} />}
           {screen === 'circuitos' && <Circuits exercises={exercises} profile={today} busy={Boolean(session)} onInfo={setInfo} onStart={start} onClock={w => { setWod(w); setScreen('crono'); }} onClose={() => setScreen(null)} />}

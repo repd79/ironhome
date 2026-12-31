@@ -24,9 +24,9 @@ export function SectionList({ onOpen }) {
   return (
     <>
       <h3>Entrenar algo concreto</h3>
-      <div className="tiles">{TRAINING.map(s => <button key={s.id} onClick={() => onOpen(s.id)}>{s.name}</button>)}</div>
+      <div className="tiles">{TRAINING.map(s => <button key={s.id} onClick={() => onOpen(s.id)}><Thumb exercise={toItems(s.items ?? s.phases[0][1])[0].key} /><span>{s.name}</span></button>)}</div>
       <h3>Recuperar una lesión</h3>
-      <div className="tiles">{REHAB.map(s => <button key={s.id} onClick={() => onOpen(s.id)}>{s.name}</button>)}</div>
+      <div className="tiles">{REHAB.map(s => <button key={s.id} onClick={() => onOpen(s.id)}><Thumb exercise={toItems(s.items ?? s.phases[0][1])[0].key} /><span>{s.name}</span></button>)}</div>
     </>
   );
 }

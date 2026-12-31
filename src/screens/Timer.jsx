@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Flag, Pause, Play, Plus, RotateCcw, Save, Square } from 'lucide-react';
 import { Chips, Page, Sheet } from '../ui.jsx';
 import { HELP, MODES, clock, clockRecord, mmss } from '../lib/timer.mjs';
 import { beep } from '../lib/beep.js';
@@ -45,7 +46,7 @@ export default function Timer({ wod, exercises, onSave, onClose }) {
             <p>{HELP[mode]}</p>
           </>}
           {!wod && mode !== 'tabata' && <Chips label="Minutos" value={minutes} onChange={setMinutes} options={[5, 8, 10, 12, 15, 20].map(n => [n, `${n} min`])} />}
-          <button className="primary" onClick={() => { setNow(Date.now()); setStart(Date.now()); }}>Empezar</button>
+          <button className="primary" onClick={() => { setNow(Date.now()); setStart(Date.now()); }}><Play />Empezar</button>
           <p className="muted">Como mucho 3 días intensos por semana y no seguidos. Si empiezas o vuelves, dos semanas sin ir contra el reloj y no más de 50 repeticiones de un mismo movimiento.</p>
           <p className="warn">Orina muy oscura, hinchazón o un dolor muscular desproporcionado son una urgencia: llama al 112.</p>
         </> : <div className="clock">
@@ -53,15 +54,15 @@ export default function Timer({ wod, exercises, onSave, onClose }) {
           <b>{mmss(result && mode === 'fortime' ? Math.max(0, Math.floor(elapsed - 10)) : c.show)}</b>
           {wod && !result && (mode === 'hiit' ? <h2>{c.on ? '' : 'Ahora viene: '}{exercises[wod.items[(Math.max(c.round, 1) - 1 + (c.on || !c.round ? 0 : 1)) % wod.items.length].key].name}</h2>
             : <ol className="muted">{wod.items.map(x => <li key={x.key}>{x.reps[0]}{x.unit === 's' ? ' s' : ''} {exercises[x.key].name}</li>)}</ol>)}
-          {(mode === 'amrap' || mode === 'fortime') && <button className="wide" disabled={Boolean(result) && !wod} onClick={() => setRounds(rounds + 1)}>Rondas: {rounds} · sumar una</button>}
+          {(mode === 'amrap' || mode === 'fortime') && <button className="wide" disabled={Boolean(result) && !wod} onClick={() => setRounds(rounds + 1)}><Plus />Rondas: {rounds} · sumar una</button>}
           {!result && <div className="row">
-            <button onClick={paused === null ? pause : resume}>{paused === null ? 'Pausa' : 'Seguir'}</button>
+            <button onClick={paused === null ? pause : resume}>{paused === null ? <><Pause />Pausa</> : <><Play />Seguir</>}</button>
             {mode === 'fortime' && elapsed > 10 && <button onClick={() => { setPaused(paused ?? Date.now()); setResult('Terminado'); }}>He terminado</button>}
           </div>}
-          {wod && !result && elapsed > 10 && <button className="wide" onClick={() => { pause(); setLeaving('terminar'); }}>Terminar</button>}
+          {wod && !result && elapsed > 10 && <button className="wide" onClick={() => { pause(); setLeaving('terminar'); }}><Flag />Terminar</button>}
           {wod && result && !clockRecord(wod, { startedAt: start, rounds, elapsed }).items.length && <p>{mode === 'hiit' ? 'No has completado ningún intervalo, así que no hay nada que guardar.' : 'Suma las rondas que hayas hecho para poder guardarlo.'}</p>}
-          {wod && result && <button className="primary" disabled={!clockRecord(wod, { startedAt: start, rounds, elapsed }).items.length} onClick={() => onSave(clockRecord(wod, { startedAt: start, rounds, elapsed }))}>Guardar entreno</button>}
-          {!wod && <button onClick={() => { if (result) reset(); else { pause(); setLeaving('parar'); } }}>{result ? 'Otra vez' : 'Parar'}</button>}
+          {wod && result && <button className="primary" disabled={!clockRecord(wod, { startedAt: start, rounds, elapsed }).items.length} onClick={() => onSave(clockRecord(wod, { startedAt: start, rounds, elapsed }))}><Save />Guardar entreno</button>}
+          {!wod && <button onClick={() => { if (result) reset(); else { pause(); setLeaving('parar'); } }}>{result ? <><RotateCcw />Otra vez</> : <><Square />Parar</>}</button>}
         </div>}
       </main>
       {leaving && <Sheet title={leaving === 'terminar' ? '¿Terminar ya?' : result ? '¿Salir sin guardar?' : '¿Parar el cronómetro?'} onClose={() => setLeaving(false)}>

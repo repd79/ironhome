@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { Bone, BookOpen, Copy, Download, FileSpreadsheet, FolderOpen, MapPin, SlidersHorizontal, Trash2, Upload } from 'lucide-react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { Page, Sheet, date, useUI } from '../ui.jsx';
+import { Go, Page, Sheet, date, useUI } from '../ui.jsx';
 import Info from './Info.jsx';
 import { toCSV } from '../lib/session.mjs';
 import { exportData, importData, readBackup, KEYS, PREFIX } from '../lib/store.js';
@@ -44,21 +45,21 @@ export default function Settings({ onClose, onSetup, onGear, history, exercises 
   return (
     <Page title="Ajustes" onClose={onClose}>
       <main>
-        <button className="wide" onClick={onSetup}>Mi material, objetivo y datos</button>
-        <button className="wide" onClick={onGear}>Lugares, discos y mancuernas</button>
-        <button className="wide" onClick={() => setInfo(true)}>Recomendaciones y fuentes</button>
-        <button className="wide" onClick={() => setLoads(true)}>Carga en las articulaciones</button>
+        <Go icon={SlidersHorizontal} onClick={onSetup}>Mi material, objetivo y datos</Go>
+        <Go icon={MapPin} onClick={onGear}>Lugares, discos y mancuernas</Go>
+        <Go icon={BookOpen} onClick={() => setInfo(true)}>Recomendaciones y fuentes</Go>
+        <Go icon={Bone} onClick={() => setLoads(true)}>Carga en las articulaciones</Go>
         <h3>Copia de seguridad</h3>
-        <button className="wide" onClick={() => save('json', 'application/json', exportData())}>Guardar en un archivo</button>
-        <button className="wide" disabled={!history.length} onClick={() => save('csv', 'text/csv', toCSV(history, exercises))}>Exportar entrenos a hoja de cálculo</button>
-        <button className="wide" onClick={share}>Copiar mis datos</button>
+        <button className="wide" onClick={() => save('json', 'application/json', exportData())}><Download />Guardar en un archivo</button>
+        <button className="wide" disabled={!history.length} onClick={() => save('csv', 'text/csv', toCSV(history, exercises))}><FileSpreadsheet />Exportar entrenos a hoja de cálculo</button>
+        <button className="wide" onClick={share}><Copy />Copiar mis datos</button>
         {backup && <textarea readOnly aria-label="Copia" value={backup} onFocus={e => e.target.select()} />}
-        <label className="field">Restaurar desde un archivo<input type="file" accept=".json,application/json" onChange={async e => { const f = e.target.files[0]; setPending(f ? await f.text() : null); }} /></label>
+        <label className="file"><FolderOpen />{pending ? 'Copia elegida: pulsa Restaurar' : 'Elegir una copia guardada'}<input type="file" accept=".json,application/json" onChange={async e => { const f = e.target.files[0]; setPending(f ? await f.text() : null); }} /></label>
         <textarea aria-label="Pegar copia" placeholder="Pega aquí una copia para restaurarla" onChange={e => setPending(e.target.value.trim() || null)} />
-        <button className="wide" disabled={!pending} onClick={() => { const b = readBackup(pending); if (b) setFound(b); else setMessage('Esto no es una copia de Ironheim.'); }}>Restaurar</button>
-        <button className="wide danger" onClick={() => setWipe(true)}>Borrar todos mis datos</button>
+        <button className="wide" disabled={!pending} onClick={() => { const b = readBackup(pending); if (b) setFound(b); else setMessage('Esto no es una copia de Ironheim.'); }}><Upload />Restaurar</button>
+        <button className="wide danger" onClick={() => setWipe(true)}><Trash2 />Borrar todos mis datos</button>
         <h3>Créditos</h3>
-        <p className="muted">Animaciones y visor 3D propios; base del cuerpo MakeHuman (CC0). Datos de ejercicios adaptados de MoveKit (CC BY 4.0). Tipografía Mona Sans (OFL). La app no es consejo médico.</p>
+        <p className="muted">Animaciones y visor 3D propios; base del cuerpo MakeHuman (CC0). Datos de ejercicios adaptados de MoveKit (CC BY 4.0). Tipografía Mona Sans (OFL). Iconos Lucide (ISC). La app no es consejo médico.</p>
       </main>
       {found && (
         <Sheet title="¿Restaurar esta copia?" onClose={() => setFound(null)}>

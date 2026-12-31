@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
+import { BookOpen, CalendarDays, Coffee, Cookie, Moon, RefreshCw, ShoppingCart, Shuffle, SlidersHorizontal, Soup, Sparkles } from 'lucide-react';
 import { Chips, NumInput, Page, Sheet, useUI } from '../ui.jsx';
 import { PRODUCTS, SHOPS, SHOP_SOURCE } from '../lib/products.mjs';
 import { AVOID, DIETS, FOODS, GOALS, MEALS, RECIPES, allowed, amount, nutrients, nutritionBlock, options, portion, serve, shoppingList, targets, weekCounts, weekPlan, weekProtein } from '../lib/nutrition.mjs';
 
+const MEAL_ICONS = { desayuno: Coffee, comida: Soup, tentempie: Cookie, cena: Moon };
+const MealIcon = ({ meal }) => { const Icon = MEAL_ICONS[meal]; return <i className="badge"><Icon /></i>; };
 const DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const recipe = id => RECIPES.find(r => r.id === id);
 const today = () => (new Date().getDay() + 6) % 7;
@@ -54,7 +57,7 @@ function Recipe({ r, items, onClose, onSwap }) {
         <h3>Preparación</h3>
         <ol>{r.steps.map(s => <li key={s}>{s}</li>)}</ol>
       </main>
-      {onSwap && <footer className="foot"><button className="primary" onClick={onSwap}>Cambiar por otra</button></footer>}
+      {onSwap && <footer className="foot"><button className="primary" onClick={onSwap}><RefreshCw />Cambiar por otra</button></footer>}
     </Page>
   );
 }
@@ -72,7 +75,7 @@ export default function Food({ food, setFood, profile, onWeight }) {
   const recipes = prefs => (
     <div>{RECIPES.filter(r => allowed(r, prefs)).map(r => {
       const items = portion(r);
-      return <button className="item" key={r.id} onClick={() => setOpen({ id: r.id, items })}><span><b>{r.name}</b><small>{MEALS.find(m => m[0] === r.meal)[1]} · {r.min} min · {nutrients(items).kcal} kcal</small></span></button>;
+      return <button className="item" key={r.id} onClick={() => setOpen({ id: r.id, items })}><MealIcon meal={r.meal} /><span><b>{r.name}</b><small>{MEALS.find(m => m[0] === r.meal)[1]} · {r.min} min · {nutrients(items).kcal} kcal</small></span></button>;
     })}</div>
   );
   const detail = open && <Recipe r={recipe(open.id)} items={open.items} onClose={() => setOpen(null)} onSwap={open.meal ? () => { setSwap(open.meal); setOpen(null); } : null} />;
@@ -83,7 +86,7 @@ export default function Food({ food, setFood, profile, onWeight }) {
   if (!food) return (
     <main>
       <h1>Comida</h1>
-      <section className="card"><h2>Tu semana de comidas</h2><p>Recetas fáciles para tu objetivo, con lista de la compra de productos corrientes.</p><button className="primary" onClick={() => setSetup(true)}>Crear mi plan</button></section>
+      <section className="card"><h2>Tu semana de comidas</h2><p>Recetas fáciles para tu objetivo, con lista de la compra de productos corrientes.</p><button className="primary" onClick={() => setSetup(true)}><Sparkles />Crear mi plan</button></section>
       <h3>Recetas</h3>{recipes({})}{setupPage}{detail}
     </main>
   );
@@ -99,7 +102,7 @@ export default function Food({ food, setFood, profile, onWeight }) {
   return (
     <main>
       <h1>Comida</h1>
-      <Chips label="Vista" value={view} onChange={setView} options={[['dia', 'Mi semana'], ['compra', 'La compra'], ['recetas', 'Recetas']]} />
+      <div className="views"><Chips label="Vista" value={view} onChange={setView} options={[['dia', <><CalendarDays />Semana</>], ['compra', <><ShoppingCart />Compra</>], ['recetas', <><BookOpen />Recetas</>]]} /></div>
       {view === 'dia' && <>
         <div className="days">{DAYS.map((d, i) => <button key={d} aria-pressed={i === day} onClick={() => setDay(i)}>{d}</button>)}</div>
         <section className="card totals">
@@ -107,15 +110,15 @@ export default function Food({ food, setFood, profile, onWeight }) {
         </section>
         {protein < goal.protein * 0.85 && <p className="warn">{food.profile.avoid.length || food.profile.diet !== 'todo' ? 'Con lo que comes, la' : 'La'} semana se queda en unos {protein} g de proteína al día, y la meta son {goal.protein} g. Cambia alguna receta por otra con más proteína: al cambiarla, salen primero.</p>}
         {meals.map(({ m, name, r, s }) => r ? (
-          <button className="item" key={m} onClick={() => setOpen({ id: r.id, items: s.items, meal: m })}><span><small className="hot">{name}</small><b>{r.name}</b><small>{r.min} min · {s.kcal} kcal · {s.protein} g proteína</small></span></button>
+          <button className="item" key={m} onClick={() => setOpen({ id: r.id, items: s.items, meal: m })}><MealIcon meal={m} /><span><small className="hot">{name}</small><b>{r.name}</b><small>{r.min} min · {s.kcal} kcal · {s.protein} g proteína</small></span></button>
         ) : <p className="muted" key={m}>{name}: ninguna receta cumple tus filtros.</p>)}
         <section className="card"><h2>Tu semana y la guía oficial</h2>
           {[['Legumbre', c.legumbre, 'al menos 4', c.legumbre >= 4], ['Pescado', c.pescado, 'al menos 3', c.pescado >= 3 || ['vegetariana', 'vegana'].includes(food.profile.diet) || food.profile.avoid.includes('pescado')], ['Carne', c.carne, 'como mucho 3', c.carne <= 3], ['Huevos', c.huevos, 'como mucho 4', c.huevos <= 4], ['Fruta y verdura al día', `${c.vegetal} g`, 'al menos 400 g', c.vegetal >= 400]].map(([t, n, rule, ok]) => <div className="rule" key={t}><span>{t}</span><b>{n}</b><small className={ok ? '' : 'need'}>{rule}</small></div>)}
           <p className="muted">Según la AESAN (España) y la OMS.</p>
         </section>
         {food.profile.diet === 'vegana' && <p className="warn">Con dieta vegana puede hacer falta un suplemento de vitamina B12. Consúltalo con tu médico o dietista-nutricionista.</p>}
-        <button className="wide" onClick={another}>Otra combinación</button>
-        <button className="wide" onClick={() => setSetup(true)}>Cambiar mis datos</button>
+        <button className="wide" onClick={another}><Shuffle />Otra combinación</button>
+        <button className="wide" onClick={() => setSetup(true)}><SlidersHorizontal />Cambiar mis datos</button>
         <p className="muted">Estimaciones para adultos sanos, con valores medios de cada alimento. No es una dieta médica: consulta a un médico o dietista-nutricionista antes de seguirla. Si en 2 o 3 semanas tu peso no va como quieres, cambia tus datos.</p>
       </>}
       {view === 'compra' && <>
